@@ -1,6 +1,6 @@
 <?php
 require './config/db.php';
-$regulation_url = $_ENV['REGULATION_URL'];
+$regulation_url = $_ENV['REGULATION_URL'] ?? '';
 ?>
 
 <!DOCTYPE html>
@@ -54,9 +54,11 @@ $regulation_url = $_ENV['REGULATION_URL'];
                     <a id="btn-statistics" class="btn btn-danger animated-button" role="button" href="./statistics.php">
                         <i class="bi bi-bar-chart-steps"></i>&nbsp;สถิติการสมัครเรียน
                     </a>
-                    <a id="btn-regulations" class="btn btn-info animated-button" role="button" href="<?php echo $regulation_url; ?>" target="_blank">
-                        <i class="fas fa-book"></i>&nbsp;อ่านระเบียบการ
-                    </a>
+                    <?php if ($regulation_url !== '') : ?>
+                        <a id="btn-regulations" class="btn btn-info animated-button" role="button" href="<?= htmlspecialchars($regulation_url) ?>" target="_blank" rel="noopener">
+                            <i class="fas fa-book"></i>&nbsp;อ่านระเบียบการ
+                        </a>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

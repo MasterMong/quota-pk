@@ -9,6 +9,8 @@ body {
 }
 #main--home {
    min-height: 100vh; 
+   position: relative;
+   overflow: hidden; /* the decorations must not widen phone screens */
    border-color: #fcd856;
 }
 img {

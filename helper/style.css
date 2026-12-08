@@ -313,3 +313,13 @@ main {
     box-shadow: 0 -4px 16px rgba(0, 0, 0, .12);
 }
 
+
+/* applicant list on phones: fit without sideways scrolling */
+@media (max-width: 575.98px) {
+    .table-students { font-size: .72rem; }
+    .table-students td:nth-child(2), .table-students td:nth-child(4) { white-space: nowrap; }
+    .table-students td:nth-child(3), .table-students td:nth-child(6) { overflow-wrap: anywhere; }
+    .table-students th { width: auto !important; }
+    .table-students > :not(caption) > * > * { padding: .2rem .1rem; }
+    .table-responsive.card-background { padding-left: 6px; padding-right: 6px; }
+}

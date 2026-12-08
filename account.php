@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'){
             <hr>
             <div class="card-background" data-aos="zoom-in" data-aos-delay="400" data-aos-duration="1000">
                 <h4>แนวปฏิบัติและข้อควรทราบ</h4>
-                <p>ในการสมัครเรียน (รอบโควตา) สำหรับนักเรียนชั้นมัธยมศึกษาปีที่ 3 โรงเรียนภูเขียว มีแนวปฏิบัติและข้อควรทราบ ดังนี้</p>
+                <p>ในการสมัครเรียนชั้นมัธยมศึกษาปีที่ 4 ประเภทนักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม โรงเรียนภูเขียว มีแนวปฏิบัติและข้อควรทราบ ดังนี้</p>
                 <ul>
                     <?php $plans = getPlans($conn); ?>
                     <li>มีแผนการเรียนให้สมัครทั้งสิ้น <?= count($plans) ?> แผนการเรียน ดังนี้
@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'){
                 <form method="post" action="">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="formCheck-1" name="agree" required>
-                        <label class="form-check-label" for="formCheck-1">ข้าพเจ้ารับทราบข้อกำหนดและเงื่อนไขการสมัครเรียนรอบโควตาโรงเรียนภูเขียวดังที่ปรากฏด้านบนเรียนร้อยแล้ว</label>
+                        <label class="form-check-label" for="formCheck-1">ข้าพเจ้ารับทราบข้อกำหนดและเงื่อนไขการสมัครเรียนชั้นมัธยมศึกษาปีที่ 4 โรงเรียนภูเขียวดังที่ปรากฏด้านบนเรียบร้อยแล้ว</label>
                     </div>
                     <div class="text-center mt-3" id="btn--account">
                         <button class="btn btn-primary animated-button" type="submit"><i class="far fa-edit"></i>&nbsp;สมัครเลย</button>

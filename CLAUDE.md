@@ -122,7 +122,8 @@ VAR_DUMPER_FORMAT=server
 VAR_DUMPER_SERVER=127.0.0.1:9912
 
 # External regulation document URL
-REGULATION_URL=https://phukhieo.ac.th/68ns1/
+# empty = the regulations button and menu item are hidden
+REGULATION_URL=
 ```
 
 ### Database Connection (config/db.php)

@@ -19,9 +19,9 @@
                     <li class="nav-item">
                         <a class="nav-link" href="statistics.php"><i class="bi bi-bar-chart-steps"></i>&nbsp;สถิติการสมัครเรียน</a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="regulations.php"><i class="fas fa-book"></i>&nbsp;อ่านระเบียบการ</a>
-                    </li>
+                    <?php if (!empty($_ENV['REGULATION_URL'])) : ?>
+                        <li class="nav-item"><a class="nav-link" href="<?= htmlspecialchars($_ENV['REGULATION_URL']) ?>" target="_blank" rel="noopener"><i class="fas fa-book"></i>&nbsp;อ่านระเบียบการ</a></li>
+                    <?php endif; ?>
                     <?php if (isset($_SESSION['studentId'])) : ?>
                         <li class="nav-item"><a class="nav-link" href="./logout.php"><i class="fas fa-sign-out-alt"></i>&nbsp;ออกจากระบบ</a></li>
                     <?php endif; ?>

@@ -46,7 +46,7 @@ $students = getStudentsWithPlans($conn, $selectedRoom);
                 </form>
             </div>
             <div class="table-responsive card-background" style="padding-bottom: 10px;" data-aos="zoom-in" data-aos-delay="100" data-aos-duration="1000">
-                <table class="table table-sm table-bordered">
+                <table class="table table-sm table-bordered table-students">
                     <thead>
                         <tr class="text-center text-dark" style="background: #ffe3e3;border-bottom: 2px solid rgb(0,0,0);">
                             <th style="width: 50px;">ลำดับ</th>
