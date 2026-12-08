@@ -164,8 +164,11 @@ When working with the database, maintain UTF-8MB4 encoding throughout.
 ## Upgrading an existing database
 Back it up, then run `migrations/2570_three_plan_choices.sql` (safe to run again). It adds missing columns, adds or updates this year's 7 plans and hides all other plans.
 
+## Importing students
+`tools/import_students.php` (command line only) loads identity CSV from stdin plus a grades CSV: `--dry-run`, then `--commit`. It replaces all student rows and refuses once anyone has applied. Its output must never show national IDs, names or grades.
+
 ## Tests
-`php tests/choices_test.php` against a database whose name ends in `_test`, loaded from `quota.sql`.
+`php tests/choices_test.php` and `php tests/import_test.php` (deletes all students) against a database whose name ends in `_test`, loaded from `quota.sql`.
 
 ## Plan questions
 Optional yes/no questions per plan (`plan_questions`, `student_question_answers`); see `PLAN_QUESTIONS_GUIDE.md`.
