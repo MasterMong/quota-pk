@@ -8,7 +8,7 @@ body {
     color: #333; 
 }
 #main--home {
-   height: 100vh; 
+   min-height: 100vh; 
    border-color: #fcd856;
 }
 img {

@@ -37,8 +37,9 @@ $regulation_url = $_ENV['REGULATION_URL'];
                 </div>
             </div>
             <img src="helper/media/pklogo.png" data-aos="zoom-in-up" data-aos-delay="100">
-            <h1 data-aos="zoom-in-up" data-aos-delay="150">ระบบรับสมัครนักเรียนรอบโควตา</h1>
-            <p data-aos="zoom-in-up" data-aos-delay="200">สำหรับนักเรียนชั้นมัธยมศึกษาปีที่ 3 โรงเรียนภูเขียว</p>
+            <h1 data-aos="zoom-in-up" data-aos-delay="150">สมัครเรียนชั้นมัธยมศึกษาปีที่ 4</h1>
+            <p data-aos="zoom-in-up" data-aos-delay="200">ประเภทนักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม โรงเรียนภูเขียว</p>
+            <p data-aos="zoom-in-up" data-aos-delay="225">ม.4/3, 4/4, 4/5-7, 4/9, 4/10, 4/11, 4/12</p>
             <p data-aos="zoom-in-up" data-aos-delay="250"><?= $_ENV['ACADEMIC_PERIOD'] ?></p>
             <div data-aos="fade-up" data-aos-duration="1000">
                 <div>
