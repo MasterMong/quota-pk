@@ -4,6 +4,7 @@
 require './config/db.php';
 require './functions/Html.php';
 require './functions/Plan.php';
+require './functions/StaffLogin.php';
 
 $passwordHash = $_ENV['STAFF_PASSWORD_HASH'] ?? '';
 if ($passwordHash === '') {
@@ -31,14 +32,23 @@ $error = null;
 
 if ($action === 'login') {
     $password = $_POST['password'] ?? '';
-    if (csrfValid() && is_string($password) && password_verify($password, $passwordHash)) {
-        session_regenerate_id(true);
-        $_SESSION['staff'] = time();
-        header('Location: ./committee.php');
-        exit();
+    // ฟอร์มจากเว็บอื่นหรือหมดอายุ ไม่นับเป็นการใส่รหัสผิด
+    if (!csrfValid()) {
+        $error = 'แบบฟอร์มหมดอายุ กรุณาลองใหม่อีกครั้ง';
+    } else {
+        $result = staffLogin(is_string($password) ? $password : '', $passwordHash, staffLockFile(), time());
+        if ($result === 'ok') {
+            session_regenerate_id(true);
+            $_SESSION['staff'] = time();
+            header('Location: ./committee.php');
+            exit();
+        }
+        $error = [
+            'wrong' => 'รหัสผ่านไม่ถูกต้อง',
+            'locked' => 'ระบบปิดการเข้าสู่ระบบชั่วคราว 15 นาที เนื่องจากใส่รหัสผ่านผิดหลายครั้ง',
+            'error' => 'เข้าสู่ระบบไม่ได้ในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ',
+        ][$result];
     }
-    sleep(2); // หน่วงการเดารหัสผ่าน
-    $error = 'รหัสผ่านไม่ถูกต้อง';
 }
 
 $signedIn = isset($_SESSION['staff']);
@@ -63,7 +73,7 @@ if ($action === 'assign') {
         http_response_code(400);
         exit('ข้อมูลไม่ถูกต้อง');
     }
-    $conn->prepare("UPDATE students SET assigned_plan = ? WHERE id = ? AND plan <> ''")->execute([$plan, $id]);
+    $conn->prepare("UPDATE students SET assigned_plan = ? WHERE id = ? AND COALESCE(plan,'') <> ''")->execute([$plan, $id]);
     exit('ok');
 }
 

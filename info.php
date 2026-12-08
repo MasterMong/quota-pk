@@ -48,7 +48,8 @@ $choices = studentChoices($student);
             <hr>
             <div class="card-background mb-3" data-aos="zoom-in" data-aos-delay="150" data-aos-duration="1000">
                 <h4 class="mb-2">แผนการเรียนที่สมัคร</h4>
-                <p class="text-muted mb-4">คณะกรรมการจะคัดกรองตามคุณสมบัติและเกณฑ์ภายหลังว่านักเรียนได้เรียนแผนใด</p>
+                <p class="text-muted mb-2">คณะกรรมการจะคัดกรองตามคุณสมบัติและเกณฑ์ภายหลังว่านักเรียนได้เรียนแผนใด</p>
+                <p class="fw-bold mb-4">ผลการคัดเลือก: รอประกาศ</p>
                 <?php foreach ($choices as $index => $code) : ?>
                     <?php
                     $plan = $allPlans[$code] ?? null;

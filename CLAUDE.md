@@ -48,7 +48,7 @@ php -S 127.0.0.1:8000
    - **NEW:** Plans can now have yes/no questions that students must answer before confirming
 4. **Confirmation** (`info.php`) - Shows all chosen plans in rank order
 5. **Public Views** (`students.php`, `statistics.php`) - List applicants (1st choice only) and show statistics
-6. **Committee** (`committee.php`) - Password page: choices with grades (no national ID), CSV export, record `assigned_plan`. Returns 404 unless `STAFF_PASSWORD_HASH` is set in `.env`
+6. **Committee** (`committee.php`) - Password page: choices with grades (no national ID), CSV export, record `assigned_plan`. Returns 404 unless `STAFF_PASSWORD_HASH` is set in `.env`. 10 wrong passwords lock sign-in for everyone for 15 minutes (see README)
 
 ### Database Schema
 
@@ -84,6 +84,9 @@ php -S 127.0.0.1:8000
 
 **Student.php**:
 - `getStudentsWithPlans($conn, $selectedRoom)` - Lists all applicants with optional room filter
+
+**StaffLogin.php**:
+- `staffLogin($password, $hash, $file, $now)` - Committee sign-in with a global lockout counter kept outside the web root
 
 **Setting.php**:
 - `getSystemSettings($conn)` - Retrieves registration window configuration
@@ -158,7 +161,7 @@ The `quota.sql` file includes INSERT statements for:
 When working with the database, maintain UTF-8MB4 encoding throughout.
 
 ## Upgrading an existing database
-Back it up, then run `migrations/2570_three_plan_choices.sql` once. It adds the new columns, hides old plans and adds this year's 7.
+Back it up, then run `migrations/2570_three_plan_choices.sql` (safe to run again). It adds missing columns, adds or updates this year's 7 plans and hides all other plans.
 
 ## Tests
 `php tests/choices_test.php` against a database whose name ends in `_test`, loaded from `quota.sql`.

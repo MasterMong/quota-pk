@@ -76,8 +76,8 @@ function submitChoices($conn, $studentId, $codes, $answers): ?string {
 
     $conn->beginTransaction();
     try {
-        // เงื่อนไข plan = '' ทำให้สมัครได้ครั้งเดียว แม้กดส่งซ้ำ
-        $stmt = $conn->prepare("UPDATE students SET plan = ?, plan2 = ?, plan3 = ? WHERE id = ? AND plan = ''");
+        // เงื่อนไข plan ว่าง (รวม NULL) ทำให้สมัครได้ครั้งเดียว แม้กดส่งซ้ำ
+        $stmt = $conn->prepare("UPDATE students SET plan = ?, plan2 = ?, plan3 = ? WHERE id = ? AND COALESCE(plan,'') = ''");
         $stmt->execute([$codes[0], $codes[1] ?? '', $codes[2] ?? '', $studentId]);
         if ($stmt->rowCount() !== 1) {
             $conn->rollBack();
