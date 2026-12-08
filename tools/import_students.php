@@ -1,6 +1,7 @@
 <?php
 // นำเข้านักเรียน ม.3 ของปีนี้ ใช้จาก command line เท่านั้น
-//   php tools/import_students.php --identity=- --grades=/path/grades.csv --dry-run|--commit   (ข้อมูลตัวตนส่งทาง stdin)
+//   php tools/import_students.php --dry-run|--commit
+// รับข้อมูลทั้งสองชุดทาง stdin เท่านั้น (ไม่อ่านไฟล์): บรรทัด #GRADES ตามด้วย CSV ผลการเรียน แล้วบรรทัด #IDENTITY ตามด้วย CSV ข้อมูลตัวตน
 // ผลลัพธ์บนจอต้องไม่มีเลขประชาชน ชื่อ หรือเกรด
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -26,22 +27,38 @@ const GRADE_COLUMNS = ['student_id' => 'A', 'room' => 'C', 'seat_no' => 'D', 'gp
     'mgpa' => 'O', 'scgpa' => 'AE', 'engpa' => 'AM', 'sci_result' => 'AR', 'art_result' => 'AT'];
 const RESULT_PLANS = ['sci_result' => ['p10sci', 'comai', 'scimath'], 'art_result' => ['artmath', 'chinese', 'career', 'cpall']];
 
-// คืนค่า [ลำดับแถวข้อมูล (เริ่มที่ 1) => แถว]
-function readCsv(string $path, array $header, string $label, array &$errors): array {
-    $handle = @fopen($path, 'r');
-    if (!$handle) {
-        $errors[] = "$label: cannot open the file";
-        return [];
+// แยก stdin เป็นสองส่วน คืนค่า ['#GRADES' => ระเบียน CSV, '#IDENTITY' => ระเบียน CSV] หรือ null ถ้าเครื่องหมายขาด ซ้ำ หรือสลับ
+function readSections(string $text): ?array {
+    $handle = fopen('php://memory', 'r+');
+    fwrite($handle, preg_replace('/^\xEF\xBB\xBF/m', '', $text));
+    rewind($handle);
+    $sections = [];
+    $current = null;
+    while (($cells = fgetcsv($handle, null, ',', '"', '')) !== false) {
+        $cells = array_map(fn($cell) => trim((string)$cell), $cells);
+        if (count($cells) === 1 && ($cells[0] === '#GRADES' || $cells[0] === '#IDENTITY')) {
+            if (isset($sections[$cells[0]])) {
+                return null;
+            }
+            $current = $cells[0];
+            $sections[$current] = [];
+        } elseif ($current === null) {
+            return null;
+        } else {
+            $sections[$current][] = $cells;
+        }
     }
-    $first = fgetcsv($handle, null, ',', '"', '') ?: [''];
-    $first[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string)$first[0]);
-    if (array_map('trim', $first) !== $header) {
+    return array_keys($sections) === ['#GRADES', '#IDENTITY'] ? $sections : null;
+}
+
+// คืนค่า [ลำดับแถวข้อมูล (เริ่มที่ 1) => แถว]
+function readCsv(array $records, array $header, string $label, array &$errors): array {
+    if (($records[0] ?? null) !== $header) {
         $errors[] = "$label: the header line must be " . implode(',', $header);
         return [];
     }
     $rows = [];
-    for ($n = 1; ($cells = fgetcsv($handle, null, ',', '"', '')) !== false; $n++) {
-        $cells = array_map(fn($cell) => trim((string)$cell), $cells);
+    foreach (array_slice($records, 1, null, true) as $n => $cells) {
         if (implode('', $cells) === '') {
             continue;
         }
@@ -85,26 +102,18 @@ function isBlankOrSheetError(string $value): bool {
     return $value === '' || $value[0] === '#';
 }
 
-$gradesPath = null;
-$identityFromStdin = false;
-$modes = [];
-foreach (array_slice($argv, 1) as $arg) {
-    if ($arg === '--identity=-') {
-        $identityFromStdin = true;
-    } elseif (str_starts_with($arg, '--grades=')) {
-        $gradesPath = substr($arg, 9);
-    } elseif ($arg === '--dry-run' || $arg === '--commit') {
-        $modes[] = $arg;
-    } else {
-        $modes = [];
-        break;
-    }
-}
-if (!$identityFromStdin || !$gradesPath || count($modes) !== 1) {
-    echo "Usage: php tools/import_students.php --identity=- --grades=/path/grades.csv --dry-run|--commit < identity.csv\n";
+if (count($argv) !== 2 || ($argv[1] !== '--dry-run' && $argv[1] !== '--commit')) {
+    echo "Usage: { echo '#GRADES'; cat grades.csv; echo; echo '#IDENTITY'; <identity export>; } | php tools/import_students.php --dry-run|--commit\n";
     exit(1);
 }
-$commit = $modes[0] === '--commit';
+$commit = $argv[1] === '--commit';
+
+$sections = readSections((string)stream_get_contents(STDIN));
+if ($sections === null) {
+    echo "ERROR input: stdin must be a line #GRADES, the grades CSV, a line #IDENTITY, the identity CSV (each section once)\n";
+    echo "FAILED: 1 error(s), nothing written\n";
+    exit(1);
+}
 
 $errors = [];
 $warnings = [];
@@ -112,7 +121,7 @@ $warnings = [];
 // ตรวจข้อมูลตัวตน (พิมพ์รหัสนักเรียนเฉพาะเมื่อเป็นเลข 5 หลัก กันกรณีคอลัมน์สลับแล้วเลขประชาชนหลุดออกจอ)
 $identity = [];
 $cids = [];
-foreach (readCsv('php://stdin', IDENTITY_HEADER, 'identity', $errors) as $n => $row) {
+foreach (readCsv($sections['#IDENTITY'], IDENTITY_HEADER, 'identity', $errors) as $n => $row) {
     $id = $row['student_id'];
     $at = 'identity data row ' . $n . (isStudentId($id) ? " (student $id)" : '');
     $checks = [
@@ -143,7 +152,7 @@ foreach (readCsv('php://stdin', IDENTITY_HEADER, 'identity', $errors) as $n => $
 
 // ตรวจผลการเรียนจากชีต (ชีตมีหัวตาราง 2 แถว แถวข้อมูลที่ 1 จึงเป็นแถวที่ 3)
 $grades = [];
-foreach (readCsv($gradesPath, array_keys(GRADE_COLUMNS), 'grades', $errors) as $n => $row) {
+foreach (readCsv($sections['#GRADES'], array_keys(GRADE_COLUMNS), 'grades', $errors) as $n => $row) {
     $id = $row['student_id'];
     $at = 'grades sheet row ' . ($n + 2) . (isStudentId($id) ? " (student $id)" : '');
     foreach (GRADE_COLUMNS as $name => $letter) {
@@ -207,6 +216,9 @@ if ($errors) {
 
 require __DIR__ . '/../config/db.php';
 require __DIR__ . '/../functions/Plan.php';
+
+// ให้ผู้รันเห็นว่ากำลังจะเขียนลงฐานข้อมูลไหน ก่อนสั่ง --commit
+echo 'database: ' . $conn->query('SELECT DATABASE()')->fetchColumn() . "\n";
 
 $plans = array_column(getPlans($conn), null, 'code');
 foreach (array_merge(...array_values(RESULT_PLANS)) as $code) {

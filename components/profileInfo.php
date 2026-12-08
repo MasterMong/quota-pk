@@ -16,13 +16,13 @@ $student = getStudent($conn, $_SESSION['studentId']);
         <div></div>
         <span>เกรดเฉลี่ย : </span>
         <span class="badge bg-secondary gpa">
-            5 เทอม <?php echo $student['GPAX']; ?>
+            5 เทอม <?php echo formatGpa($student['GPAX']); ?>
         </span>
         <span class="badge bg-secondary gpa">
-            คณิต <?php echo $student['GPA_MAT']; ?>
+            คณิต <?php echo formatGpa($student['GPA_MAT']); ?>
         </span>
         <span class="badge bg-secondary badge bg-secondary gpa">
-            วิทย์ <?php echo $student['GPA_SCI']; ?>
+            วิทย์ <?php echo formatGpa($student['GPA_SCI']); ?>
         </span>
         <div>
             <span>คะแนนความประพฤติ : </span>

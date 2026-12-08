@@ -119,7 +119,7 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
     foreach ($students as $s) {
         $line = [
             $s['student_id'], $s['name'], $s['room'], $s['student_number'],
-            $s['GPAX'], $s['GPA_MAT'], $s['GPA_SCI'], $s['GPA_ENG'],
+            formatGpa($s['GPAX']), formatGpa($s['GPA_MAT']), formatGpa($s['GPA_SCI']), formatGpa($s['GPA_ENG']),
             (int)$s['GPA_Fail'] === 0 ? 'ไม่มี' : 'มี',
             (int)$s['behavior_pass'] === 1 ? 'ผ่าน' : 'ไม่ผ่าน',
         ];
@@ -198,10 +198,10 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
                                 <td class="text-nowrap"><?= h($s['name']) ?></td>
                                 <td><?= h($s['room']) ?></td>
                                 <td><?= h($s['student_number']) ?></td>
-                                <td><?= h($s['GPAX']) ?></td>
-                                <td><?= h($s['GPA_MAT']) ?></td>
-                                <td><?= h($s['GPA_SCI']) ?></td>
-                                <td><?= h($s['GPA_ENG']) ?></td>
+                                <td><?= formatGpa($s['GPAX']) ?></td>
+                                <td><?= formatGpa($s['GPA_MAT']) ?></td>
+                                <td><?= formatGpa($s['GPA_SCI']) ?></td>
+                                <td><?= formatGpa($s['GPA_ENG']) ?></td>
                                 <td><?= (int)$s['GPA_Fail'] === 0 ? 'ไม่มี' : '<span class="text-danger">มี</span>' ?></td>
                                 <td><?= (int)$s['behavior_pass'] === 1 ? 'ผ่าน' : '<span class="text-danger">ไม่ผ่าน</span>' ?></td>
                                 <?php for ($i = 0; $i < MAX_CHOICES; $i++) : ?>

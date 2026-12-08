@@ -8,6 +8,8 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../config/db.php';
 require __DIR__ . '/../functions/Plan.php';
+require __DIR__ . '/../functions/Auth.php';
+require __DIR__ . '/../functions/Html.php';
 require __DIR__ . '/../functions/Setting.php';
 require __DIR__ . '/../functions/StaffLogin.php';
 
@@ -98,6 +100,32 @@ check('NULL plan cannot apply twice', submitChoices($conn, $null, ['cpall'], [])
 check('NULL plan first submit kept', studentChoices(readStudent($conn, $null)) === ['comai']);
 $conn->exec("DELETE FROM students WHERE student_id = 'TEST'");
 $conn->exec('ALTER TABLE students MODIFY plan text COLLATE utf8mb4_unicode_ci NOT NULL');
+
+// เกรดแสดง 2 ตำแหน่งแบบตัดทิ้ง แต่เกณฑ์เทียบกับค่าจริงที่เก็บไว้
+check('formatGpa cuts, never rounds', array_map('formatGpa', [2.7499, 2.749999999, 3.16667, 2.3, 3, 0, null]) === ['2.74', '2.74', '3.16', '2.30', '3.00', '0.00', '']);
+$short = (int)addStudent($conn, ['GPAX' => 2.7499, 'GPA_MAT' => 2.999, 'GPA_SCI' => 3.16666667])['id'];
+$conn->exec("UPDATE students SET GPA_ENG = 1.999, plan = 'scimath' WHERE id = $short");
+check('2.7499 does not meet 2.75', !meetsPlan(readStudent($conn, $short), $plans['scimath']));
+$profile = (function () use ($conn, $short): string {
+    $_SESSION = ['studentId' => $short];
+    ob_start();
+    include __DIR__ . '/../components/profileInfo.php';
+    return ob_get_clean();
+})();
+check('student pages cut grades', str_contains($profile, '5 เทอม 2.74') && str_contains($profile, 'คณิต 2.99') && str_contains($profile, 'วิทย์ 3.16'));
+// หน้าคณะกรรมการ: รันในโปรเซสแยกโดยสร้าง session เจ้าหน้าที่ไว้ก่อน
+$committee = function (string $export): string {
+    $code = 'chdir($argv[1]); session_start(); $_SESSION["staff"] = time(); session_write_close();'
+        . ' $_ENV["STAFF_PASSWORD_HASH"] = "test"; $_GET["export"] = $argv[2]; require "committee.php";';
+    $process = proc_open([PHP_BINARY, '-r', $code, '--', dirname(__DIR__), $export], [1 => ['pipe', 'w']], $pipes);
+    $output = stream_get_contents($pipes[1]);
+    proc_close($process);
+    return $output;
+};
+check('committee CSV cuts grades', str_contains($committee('csv'), ',2.74,2.99,3.16,1.99,'));
+$table = $committee('');
+check('committee table cuts grades', str_contains($table, '<td>2.74</td>') && str_contains($table, '<td>2.99</td>') && str_contains($table, '<td>3.16</td>') && str_contains($table, '<td>1.99</td>'));
+$conn->exec("DELETE FROM students WHERE student_id = 'TEST'");
 
 // ล็อกการเข้าสู่ระบบเจ้าหน้าที่ (ใช้ไฟล์ตัวนับของการทดสอบเอง และกำหนดเวลาเอง)
 $hash = password_hash('right-password-for-test', PASSWORD_BCRYPT, ['cost' => 4]);

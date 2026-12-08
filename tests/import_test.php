@@ -62,21 +62,24 @@ function csv(array $rows, array $header): string {
     return stream_get_contents($handle);
 }
 
-// คืนค่า [exit code, ผลลัพธ์]
-function import(array $identity, array $grades, string $mode, array $options = []): array {
+const IDENTITY_COLUMNS = ['student_id', 'citizen_id', 'prefix', 'first_name', 'last_name', 'room', 'seat_no'];
+const GRADE_COLUMNS_CSV = ['student_id', 'room', 'seat_no', 'gpa', 'behavior', 'no_fail', 'mgpa', 'scgpa', 'engpa', 'sci_result', 'art_result'];
+
+// ส่ง stdin ให้สคริปต์โดยรันจากโฟลเดอร์อื่น คืนค่า [exit code, ผลลัพธ์]
+function run(string $input, array $args): array {
     global $allOutput;
-    $identityHeader = $options['identityHeader'] ?? ['student_id', 'citizen_id', 'prefix', 'first_name', 'last_name', 'room', 'seat_no'];
-    $path = tempnam(sys_get_temp_dir(), 'grades');
-    file_put_contents($path, "\xEF\xBB\xBF" . csv($grades, ['student_id', 'room', 'seat_no', 'gpa', 'behavior', 'no_fail', 'mgpa', 'scgpa', 'engpa', 'sci_result', 'art_result']));
-    $process = proc_open([PHP_BINARY, __DIR__ . '/../tools/import_students.php', '--identity=-', "--grades=$path", $mode],
-        [['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes);
-    fwrite($pipes[0], csv($identity, $identityHeader));
+    $process = proc_open(array_merge([PHP_BINARY, __DIR__ . '/../tools/import_students.php'], $args),
+        [['pipe', 'r'], ['pipe', 'w'], ['redirect', 1]], $pipes, sys_get_temp_dir());
+    fwrite($pipes[0], $input);
     fclose($pipes[0]);
     $output = stream_get_contents($pipes[1]);
     $code = proc_close($process);
-    unlink($path);
     $allOutput .= $output;
     return [$code, $output];
+}
+
+function import(array $identity, array $grades, string $mode, array $identityHeader = IDENTITY_COLUMNS): array {
+    return run("#GRADES\n" . csv($grades, GRADE_COLUMNS_CSV) . "#IDENTITY\n" . csv($identity, $identityHeader), [$mode]);
 }
 
 function snapshot(PDO $conn): string {
@@ -88,6 +91,7 @@ $conn->exec('DELETE FROM students');
 
 // 1. ทางปกติ
 [$code, $out] = import($identity, $grades, '--dry-run');
+check('output names the database', str_contains($out, 'database: ' . $_ENV['DB_NAME'] . "\n"));
 check('dry run succeeds', $code === 0 && str_contains($out, 'students ready to insert: 20') && str_contains($out, 'DRY RUN'));
 check('dry run writes nothing', (int)$conn->query('SELECT COUNT(*) FROM students')->fetchColumn() === 0);
 check('clean data has no warnings', !str_contains($out, 'WARNING'));
@@ -148,10 +152,38 @@ foreach ($cases as $name => [$break, $expected]) {
     [$code, $out] = import($i, $g, '--commit');
     check("rejected, nothing written: $name", $code === 1 && str_contains($out, $expected) && snapshot($conn) === $before);
 }
-[$code, $out] = import($identity, $grades, '--commit', ['identityHeader' => ['student_id', 'cid', 'prefix', 'first_name', 'last_name', 'room', 'seat_no']]);
+[$code, $out] = import($identity, $grades, '--commit', ['student_id', 'cid', 'prefix', 'first_name', 'last_name', 'room', 'seat_no']);
 check('rejected, nothing written: wrong header', $code === 1 && str_contains($out, 'header line must be') && snapshot($conn) === $before);
 [$code, $out] = import($identity, $grades, '--comit');
 check('rejected, nothing written: misspelt option', $code === 1 && str_contains($out, 'Usage:') && snapshot($conn) === $before);
+
+// ส่วน #GRADES / #IDENTITY ขาด ซ้ำ หรือผิดที่
+$g = "#GRADES\n" . csv($grades, GRADE_COLUMNS_CSV);
+$i = "#IDENTITY\n" . csv($identity, IDENTITY_COLUMNS);
+foreach ([
+    'no #GRADES section' => $i,
+    'no #IDENTITY section' => $g,
+    'no markers at all' => csv($identity, IDENTITY_COLUMNS),
+    'empty input' => '',
+    '#GRADES twice' => $g . $g . $i,
+    '#IDENTITY twice' => $g . $i . $i,
+    'sections in the wrong order' => $i . $g,
+    'text before #GRADES' => "hello\n" . $g . $i,
+    'grades file without a final newline glued to #IDENTITY' => rtrim($g, "\n") . $i,
+] as $name => $input) {
+    [$code, $out] = run($input, ['--commit']);
+    check("rejected, nothing written: $name", $code === 1 && str_contains($out, 'ERROR input:') && snapshot($conn) === $before);
+}
+foreach (['no option' => [], 'both options' => ['--dry-run', '--commit'], 'a file argument' => ['--grades=x.csv', '--commit']] as $name => $args) {
+    [$code, $out] = run($g . $i, $args);
+    check("rejected, nothing written: $name", $code === 1 && str_contains($out, 'Usage:') && snapshot($conn) === $before);
+}
+
+// ไฟล์จาก Excel/sqlite: มี BOM หัวตารางใส่เครื่องหมายคำพูด ขึ้นบรรทัดแบบ CRLF และมีบรรทัดว่างคั่น
+$quoted = '"' . implode('","', GRADE_COLUMNS_CSV) . '"';
+$messy = "#GRADES\n\xEF\xBB\xBF" . preg_replace('/^.*$/m', $quoted, csv($grades, GRADE_COLUMNS_CSV), 1) . "\n#IDENTITY\n" . csv($identity, IDENTITY_COLUMNS);
+[$code, $out] = run(str_replace("\n", "\r\n", $messy), ['--dry-run']);
+check('BOM, quoted header, CRLF and a blank line are accepted', $code === 0 && str_contains($out, 'students ready to insert: 20') && !str_contains($out, 'WARNING'));
 
 // คำเตือน (ไม่หยุดการนำเข้า)
 [$i, $g] = fakeData();
