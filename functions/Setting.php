@@ -20,3 +20,11 @@ function getSystemSettings($conn) {
     }
 }
 
+// ตรวจช่วงเวลารับสมัครฝั่งเซิร์ฟเวอร์ (เวลาไทย ตั้งไว้ใน config/db.php)
+function registrationOpen(?array $settings): bool {
+    $now = date('Y-m-d H:i:s');
+    return $settings !== null
+        && (int)$settings['registration_enabled'] === 1
+        && $now >= $settings['registration_start_date']
+        && $now < $settings['registration_end_date'];
+}

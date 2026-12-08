@@ -1,98 +1,99 @@
 <?php
+const MAX_CHOICES = 3;
+
+// แผนที่เปิดรับปีนี้ พร้อมจำนวนผู้เลือกเป็นอันดับ 1 และจำนวนผู้เลือกทุกอันดับ
 function getPlans($conn) {
-    try {
-        $sql = '
-            SELECT 
-                plans.*, 
-                COUNT(students.plan) AS num_students
-            FROM 
-                plans
-            LEFT JOIN 
-                students ON students.plan = plans.code
-            GROUP BY 
-                plans.code
-            ORDER BY 
-                plans.`order` ASC
-        ';
-
-        $stmt = $conn->prepare($sql);
-
-        $stmt->execute();
-
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    } catch (Exception $e) {
-        throw $e;
-    }
+    $sql = '
+        SELECT
+            plans.*,
+            (SELECT COUNT(*) FROM students s WHERE s.plan = plans.code) AS num_first,
+            (SELECT COUNT(*) FROM students s WHERE plans.code IN (s.plan, s.plan2, s.plan3)) AS num_all
+        FROM plans
+        WHERE plans.active = 1
+        ORDER BY plans.`order` ASC
+    ';
+    return $conn->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function PickPlan($conn, $studentId, $planCode) {
-    try {
-        $checkPlanSql = 'SELECT code FROM plans WHERE code = :planCode';
-        $stmt = $conn->prepare($checkPlanSql);
-        $stmt->bindParam(':planCode', $planCode, PDO::PARAM_STR);
-        $stmt->execute();
-
-        if ($stmt->rowCount() === 0) {
-            throw new Exception('แผนการเรียนไม่ถูกต้องหรือไม่พบในระบบ');
-        }
-
-        $checkStudentSql = 'SELECT id FROM students WHERE id = :studentId';
-        $stmt = $conn->prepare($checkStudentSql);
-        $stmt->bindParam(':studentId', $studentId, PDO::PARAM_INT);
-        $stmt->execute();
-
-        if ($stmt->rowCount() === 0) {
-            $insertSql = 'INSERT INTO students (id, plan) VALUES (:studentId, :planCode)';
-            $stmt = $conn->prepare($insertSql);
-            $stmt->bindParam(':studentId', $studentId, PDO::PARAM_INT);
-            $stmt->bindParam(':planCode', $planCode, PDO::PARAM_STR);
-            $stmt->execute();
-
-        } else {
-            $updateSql = 'UPDATE students SET plan = :planCode WHERE id = :studentId';
-            $stmt = $conn->prepare($updateSql);
-            $stmt->bindParam(':studentId', $studentId, PDO::PARAM_INT);
-            $stmt->bindParam(':planCode', $planCode, PDO::PARAM_STR);
-            $stmt->execute();
-
-        }
-        return true;
-    } catch (Exception $e) {
-        echo "เกิดข้อผิดพลาด: " . $e->getMessage();
-    }
-}
-function getPlanStatistics($conn) {
-    try {
-        $sql = '
-            SELECT 
-                plans.name AS plan_name,       
-                MAX(plans.color) AS plan_color,
-                COUNT(students.plan) AS num_students
-            FROM plans
-            LEFT JOIN students ON students.plan = plans.code 
-            GROUP BY plans.name 
-        ';
-
-        $stmt = $conn->prepare($sql);
-
-        $stmt->execute();
-
-        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $planCounts = [];
-        foreach ($result as $row) {
-            $planCounts[] = [
-                'plan_name' => $row['plan_name'],
-                'num_students' => $row['num_students'],
-                'plan_color' => $row['plan_color'],
+// เกณฑ์ของแผนเทียบกับผลการเรียนของนักเรียน ใช้แสดงผลเท่านั้น ไม่ปิดกั้นการสมัคร
+function planCriteria(array $student, array $plan): array {
+    $criteria = [];
+    $minimums = ['GPAX' => 'GPAX', 'GPA_MAT' => 'GPA คณิตศาสตร์', 'GPA_SCI' => 'GPA วิทยาศาสตร์'];
+    foreach ($minimums as $field => $label) {
+        $min = (float)$plan['min_' . $field];
+        if ($min > 0) {
+            $criteria[] = [
+                'label' => $label . ' ตั้งแต่ ' . number_format($min, 2),
+                'ok' => (float)$student[$field] >= $min,
             ];
         }
+    }
+    $criteria[] = ['label' => 'คะแนนความประพฤติไม่ติดลบ', 'ok' => (int)$student['behavior_pass'] === 1];
+    $criteria[] = ['label' => 'ไม่มีผลการเรียน 0 ร มส มผ', 'ok' => (int)$student['GPA_Fail'] === 0];
+    return $criteria;
+}
 
-        return $planCounts; 
-    } catch (Exception $e) {
+function meetsPlan(array $student, array $plan): bool {
+    return !in_array(false, array_column(planCriteria($student, $plan), 'ok'), true);
+}
+
+// รหัสแผนที่นักเรียนเลือก เรียงตามอันดับ
+function studentChoices(array $student): array {
+    return array_values(array_filter(
+        [$student['plan'] ?? '', $student['plan2'] ?? '', $student['plan3'] ?? ''],
+        fn($code) => $code !== ''
+    ));
+}
+
+// บันทึกการสมัคร คืนค่า null เมื่อสำเร็จ หรือข้อความอธิบายเมื่อบันทึกไม่ได้
+function submitChoices($conn, $studentId, $codes, $answers): ?string {
+    if (!is_array($codes) || count($codes) < 1 || count($codes) > MAX_CHOICES) {
+        return 'กรุณาเลือกแผนการเรียน 1 ถึง ' . MAX_CHOICES . ' แผน';
+    }
+    $open = array_column(getPlans($conn), 'code');
+    foreach ($codes as $code) {
+        if (!is_string($code) || !in_array($code, $open, true)) {
+            return 'แผนการเรียนไม่ถูกต้องหรือไม่ได้เปิดรับ';
+        }
+    }
+    $codes = array_values($codes);
+    if (count(array_unique($codes)) !== count($codes)) {
+        return 'เลือกแผนการเรียนซ้ำกันไม่ได้';
+    }
+
+    $answers = is_array($answers) ? $answers : [];
+    $save = [];
+    foreach ($codes as $code) {
+        foreach (getPlanQuestions($conn, $code) as $question) {
+            $answer = $answers[$question['id']] ?? null;
+            if ($answer === '1' || $answer === '0') {
+                $save[$question['id']] = (int)$answer;
+            } elseif ($question['required']) {
+                return 'กรุณาตอบคำถามที่จำเป็นทั้งหมด';
+            }
+        }
+    }
+
+    $conn->beginTransaction();
+    try {
+        // เงื่อนไข plan = '' ทำให้สมัครได้ครั้งเดียว แม้กดส่งซ้ำ
+        $stmt = $conn->prepare("UPDATE students SET plan = ?, plan2 = ?, plan3 = ? WHERE id = ? AND plan = ''");
+        $stmt->execute([$codes[0], $codes[1] ?? '', $codes[2] ?? '', $studentId]);
+        if ($stmt->rowCount() !== 1) {
+            $conn->rollBack();
+            return 'นักเรียนได้สมัครไปแล้ว';
+        }
+        $conn->prepare('DELETE FROM student_question_answers WHERE student_id = ?')->execute([$studentId]);
+        $insert = $conn->prepare('INSERT INTO student_question_answers (student_id, question_id, answer) VALUES (?, ?, ?)');
+        foreach ($save as $questionId => $answer) {
+            $insert->execute([$studentId, $questionId, $answer]);
+        }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollBack();
         throw $e;
     }
+    return null;
 }
 
 function getPlanQuestions($conn, $planCode) {
@@ -102,33 +103,6 @@ function getPlanQuestions($conn, $planCode) {
         $stmt->bindParam(':planCode', $planCode, PDO::PARAM_STR);
         $stmt->execute();
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
-    } catch (Exception $e) {
-        throw $e;
-    }
-}
-
-function saveQuestionAnswers($conn, $studentId, $answers) {
-    try {
-        // Delete previous answers for this student
-        $deleteSql = 'DELETE FROM student_question_answers WHERE student_id = :studentId';
-        $stmt = $conn->prepare($deleteSql);
-        $stmt->bindParam(':studentId', $studentId, PDO::PARAM_INT);
-        $stmt->execute();
-
-        // Insert new answers
-        if (!empty($answers)) {
-            $insertSql = 'INSERT INTO student_question_answers (student_id, question_id, answer) VALUES (:studentId, :questionId, :answer)';
-            $stmt = $conn->prepare($insertSql);
-            
-            foreach ($answers as $questionId => $answer) {
-                $stmt->bindParam(':studentId', $studentId, PDO::PARAM_INT);
-                $stmt->bindParam(':questionId', $questionId, PDO::PARAM_INT);
-                $stmt->bindParam(':answer', $answer, PDO::PARAM_INT);
-                $stmt->execute();
-            }
-        }
-        
-        return true;
     } catch (Exception $e) {
         throw $e;
     }
@@ -157,5 +131,3 @@ function getStudentQuestionAnswers($conn, $studentId, $planCode) {
         throw $e;
     }
 }
-
-

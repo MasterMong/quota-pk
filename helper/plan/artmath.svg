@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="432" viewBox="0 0 768 432" font-family="Prompt, Sarabun, 'Noto Sans Thai', Tahoma, sans-serif" text-anchor="middle">
+  <rect width="768" height="432" fill="#fff"/>
+  <g stroke="#2f80ed" stroke-width="18" stroke-linecap="round">
+    <path d="M70 55l30 55M120 45l12 52M40 105l50 32M680 322l36 50M628 335l14 55M700 275l52 28"/>
+  </g>
+  <circle cx="700" cy="78" r="46" fill="#2f80ed" opacity=".18"/>
+  <circle cx="66" cy="362" r="34" fill="#2f80ed" opacity=".18"/>
+  <text x="384" y="205" font-size="62" font-weight="bold" fill="#111">ศิลป์ – คำนวณ</text>
+  <rect x="284" y="257" width="200" height="66" rx="33" fill="#2f80ed"/>
+  <text x="384" y="303" font-size="38" fill="#fff">ห้อง 9</text>
+</svg>

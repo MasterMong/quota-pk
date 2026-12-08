@@ -292,3 +292,24 @@ main {
     list-style-type: none;
     padding: 0;
 }
+
+.plan-card {
+    height: calc(100% - 1.5rem);
+}
+
+.plan-card:hover {
+    transform: none;
+}
+
+.choice-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    padding: 10px 0;
+    background: #fff;
+    border-top: 3px solid #ffd5e8;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, .12);
+}
+

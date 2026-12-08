@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS `plans` (
   `allow_behavior_fail` tinyint(1) NOT NULL DEFAULT '0',
   `img_cover` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'default%20image.jpg',
   `color` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`code`) USING BTREE,
   KEY `code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -53,6 +54,9 @@ CREATE TABLE IF NOT EXISTS `students` (
   `GPA_ENG` float DEFAULT NULL,
   `GPA_Fail` int NOT NULL,
   `behavior_pass` int NOT NULL,
+  `plan2` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `plan3` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `assigned_plan` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=472 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -74,9 +78,14 @@ CREATE TABLE IF NOT EXISTS `system_settings` (
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40111 SET SQL_NOTES=IFNULL(@OLD_SQL_NOTES, 1) */;
 
-INSERT INTO `plans` (`code`, `name`, `min_GPAX`, `min_GPA_MAT`, `min_GPA_SCI`, `allow_ungrade`, `allow_not_meet_req`, `allow_behavior_fail`, `img_cover`, `color`, `order`) VALUES ('eng', 'ภาษาอังกฤษ – คณิตศาสตร์', 0, 0, 0, 0, 0, 0, 'eng.gif', 0, 2);
-INSERT INTO `plans` (`code`, `name`, `min_GPAX`, `min_GPA_MAT`, `min_GPA_SCI`, `allow_ungrade`, `allow_not_meet_req`, `allow_behavior_fail`, `img_cover`, `color`, `order`) VALUES ('mou', 'การจัดการธุรกิจการค้าสมัยใหม่ : MOU CP ALL', 0, 0, 0, 0, 0, 0, 'mou.gif', 0, 3);
-INSERT INTO `plans` (`code`, `name`, `min_GPAX`, `min_GPA_MAT`, `min_GPA_SCI`, `allow_ungrade`, `allow_not_meet_req`, `allow_behavior_fail`, `img_cover`, `color`, `order`) VALUES ('sci', 'วิทยาศาสตร์ – คณิตศาสตร์', 2.75, 2.5, 2.5, 0, 0, 0, 'sci.gif', 0, 1);
+INSERT INTO `plans` (`code`, `order`, `name`, `min_GPAX`, `min_GPA_MAT`, `min_GPA_SCI`, `img_cover`, `color`) VALUES
+  ('p10sci',  1, 'วิทยาศาสตร์พลังสิบ (ห้อง 3)', 2.75, 2.5, 2.5, 'p10sci.svg', '#1f3a63'),
+  ('comai',   2, 'วิทยาการคอมพิวเตอร์และ AI (ห้อง 4)', 2.75, 2.5, 2.5, 'comai.svg', '#1d7f8c'),
+  ('scimath', 3, 'วิทยาศาสตร์ – คณิตศาสตร์ (ห้อง 5-7)', 2.75, 2.5, 2.5, 'sci.gif', '#6a4c93'),
+  ('artmath', 4, 'ศิลป์ – คำนวณ (ห้อง 9)', 0, 0, 0, 'artmath.svg', '#2f80ed'),
+  ('chinese', 5, 'ศิลป์ – จีน (ห้อง 10)', 0, 0, 0, 'chinese.svg', '#c0392b'),
+  ('career',  6, 'ศิลป์ – อาชีพ (ห้อง 11)', 0, 0, 0, 'career.svg', '#4f8a26'),
+  ('cpall',   7, 'การจัดการธุรกิจการค้าสมัยใหม่ : CP ALL (ห้อง 12)', 0, 0, 0, 'mou.gif', '#e67e22');
 
 INSERT INTO `system_settings` (`id`, `registration_enabled`, `registration_start_date`, `registration_end_date`) VALUES (1, 1, '2024-12-09 08:00:00', '2024-12-11 16:00:00');
 
@@ -110,12 +119,5 @@ CREATE TABLE IF NOT EXISTS `student_question_answers` (
 
 -- Data exporting was unselected.
 
--- Insert data for plan questions
--- Example questions for different plans (you can customize these)
--- INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('sci', 'คุณมีความสนใจในการเรียนวิทยาศาสตร์และคณิตศาสตร์หรือไม่?', 1, 1);
--- INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('sci', 'คุณพร้อมที่จะเรียนเนื้อหาที่ท้าทายมากขึ้นหรือไม่?', 2, 1);
--- INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('eng', 'คุณมีพื้นฐานภาษาอังกฤษที่ดีหรือไม่?', 1, 1);
--- INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('mou', 'คุณสนใจทำงานในธุรกิจค้าปลีกหรือไม่?', 1, 1);
-
--- Active question for sci plan
-INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('sci', 'คุณสนใจเข้าเรียนห้องวิทยาศาสตร์พลังสิบ (ห้อง 3) หรือไม่', 1, 1);
+-- ตัวอย่างการเพิ่มคำถามให้แผน (ไม่บังคับ)
+-- INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) VALUES ('scimath', 'คุณพร้อมที่จะเรียนเนื้อหาที่ท้าทายมากขึ้นหรือไม่?', 1, 1);

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require './config/db.php';
+require './functions/Html.php';
 require './functions/Auth.php';
 require './functions/Plan.php';
 
@@ -17,8 +18,9 @@ if (!isset($student['plan']) || $student['plan'] === '') {
     exit();
 }
 
-// Get student's question answers if the plan has questions
-$questionAnswers = getStudentQuestionAnswers($conn, $_SESSION['studentId'], $student['plan']);
+// แผนที่เลือกเรียงตามอันดับ (อ่านรวมแผนที่ปิดไปแล้วด้วย)
+$allPlans = array_column($conn->query('SELECT * FROM plans')->fetchAll(PDO::FETCH_ASSOC), null, 'code');
+$choices = studentChoices($student);
 
 ?>
 
@@ -45,52 +47,46 @@ $questionAnswers = getStudentQuestionAnswers($conn, $_SESSION['studentId'], $stu
             <?php include './components/profileInfo.php'; ?>
             <hr>
             <div class="card-background mb-3" data-aos="zoom-in" data-aos-delay="150" data-aos-duration="1000">
-                <h4 class="mb-5">แผนการเรียนที่สมัคร</h4>
-                <div class="row mb-4">
-                    <div class="col-md-5">
-                        <div class="img-fluid">
-                            <img class="img-fluid card-img-top2 info" src="helper/plan/<?php echo $student['plan_image']; ?>">
+                <h4 class="mb-2">แผนการเรียนที่สมัคร</h4>
+                <p class="text-muted mb-4">คณะกรรมการจะคัดกรองตามคุณสมบัติและเกณฑ์ภายหลังว่านักเรียนได้เรียนแผนใด</p>
+                <?php foreach ($choices as $index => $code) : ?>
+                    <?php
+                    $plan = $allPlans[$code] ?? null;
+                    if ($plan === null) continue;
+                    $questionAnswers = getStudentQuestionAnswers($conn, $_SESSION['studentId'], $code);
+                    ?>
+                    <?php if ($index > 0) : ?>
+                        <hr>
+                    <?php endif; ?>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <img class="img-fluid card-img-top2 info" src="helper/plan/<?= h($plan['img_cover']) ?>" alt="">
+                        </div>
+                        <div class="col-md-8 mt-3">
+                            <span class="badge bg-success fs-6">อันดับ <?= $index + 1 ?></span>
+                            <p id="p-plan--info">แผนการเรียน<?= h($plan['name']) ?></p>
+                            <ul class="list-unstyled">
+                                <?php foreach (planCriteria($student, $plan) as $rule) : ?>
+                                    <li><span class="<?= $rule['ok'] ? 'text-success' : 'text-danger' ?>" aria-label="<?= $rule['ok'] ? 'ผ่าน' : 'ไม่ผ่าน' ?>"><?= $rule['ok'] ? '✓' : '✗' ?></span> <?= h($rule['label']) ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <?php if ($questionAnswers) : ?>
+                                <h6>คำตอบของคุณ</h6>
+                                <ul class="list-group">
+                                    <?php foreach ($questionAnswers as $qa) : ?>
+                                        <li class="list-group-item">
+                                            <div class="fw-bold"><?= h($qa['question']) ?></div>
+                                            <span class="badge <?= (int)$qa['answer'] === 1 ? 'bg-success' : 'bg-secondary' ?>">
+                                                <?= $qa['answer'] === null ? 'ไม่ได้ตอบ' : ((int)$qa['answer'] === 1 ? 'ใช่' : 'ไม่ใช่') ?>
+                                            </span>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <div class="col-md-7 mt-3">
-                        <p id="p-plan--info">แผนการเรียน<?php echo $student['plan_name']; ?> </p>
-                        <ul>
-                            <?php if ($student['plan_min_GPAX'] > 0) : ?>
-                                <li>GPAX ตั้งแต่ <?php echo $student['plan_min_GPAX'] ?></li>
-                            <?php endif; ?>
-                            <?php if ($student['plan_min_GPA_MAT'] > 0) : ?>
-                                <li>GPA วิชาคณิตศาสตร์ ตั้งแต่ <?php echo $student['plan_min_GPA_MAT'] ?></li>
-                            <?php endif; ?>
-                            <?php if ($student['plan_min_GPA_SCI'] > 0) : ?>
-                                <li>GPA วิชาวิทยาศาสตร์ ตั้งแต่ <?php echo $student['plan_min_GPA_SCI'] ?></li>
-                            <?php endif; ?>
-                            <li>คะแนนความประพฤติไม่ติดลบ เกิน 100 คะแนน</li>
-                            <li>ต้องไม่มีผลการเรียน ติด 0 ร มส มผ</li>
-                        </ul>
-                    </div>
-                </div>
-                
-                <?php if (!empty($questionAnswers)) : ?>
-                <div class="mt-4">
-                    <hr>
-                    <h5 class="mb-3">คำตอบของคุณ</h5>
-                    <ul class="list-group">
-                        <?php foreach ($questionAnswers as $index => $qa) : ?>
-                            <li class="list-group-item">
-                                <div class="d-flex justify-content-between align-items-start">
-                                    <div class="ms-2 me-auto">
-                                        <div class="fw-bold"><?php echo ($index + 1) . '. ' . htmlspecialchars($qa['question']); ?></div>
-                                        <span class="badge <?php echo $qa['answer'] == 1 ? 'bg-success' : 'bg-secondary'; ?>">
-                                            <?php echo $qa['answer'] == 1 ? 'ใช่' : 'ไม่ใช่'; ?>
-                                        </span>
-                                    </div>
-                                </div>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-                <?php endif; ?>
-                
+                <?php endforeach; ?>
+
                 <div>
                     <hr>
                     <p>หากต้องการเปลี่ยนแปลงแผนการเรียนให้นักเรียนส่งแบบฟอร์ม <a href="https://drive.google.com/file/d/17p5Unp99m6RwB53ny6BSSKGPxJb9n6fU/view?usp=sharing" target="_blank">นร.01.1</a> ที่ห้องวิชาการ โรงเรียนภูเขียว</p>

@@ -40,18 +40,18 @@ CREATE TABLE IF NOT EXISTS `student_question_answers` (
 ```sql
 -- ตัวอย่างคำถามสำหรับแผนวิทยาศาสตร์ - คณิตศาสตร์
 INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) 
-VALUES ('sci', 'คุณมีความสนใจในการเรียนวิทยาศาสตร์และคณิตศาสตร์หรือไม่?', 1, 1);
+VALUES ('scimath', 'คุณมีความสนใจในการเรียนวิทยาศาสตร์และคณิตศาสตร์หรือไม่?', 1, 1);
 
 INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) 
-VALUES ('sci', 'คุณพร้อมที่จะเรียนเนื้อหาที่ท้าทายมากขึ้นหรือไม่?', 2, 1);
+VALUES ('scimath', 'คุณพร้อมที่จะเรียนเนื้อหาที่ท้าทายมากขึ้นหรือไม่?', 2, 1);
 
 -- ตัวอย่างคำถามสำหรับแผนภาษาอังกฤษ - คณิตศาสตร์
 INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) 
-VALUES ('eng', 'คุณมีพื้นฐานภาษาอังกฤษที่ดีหรือไม่?', 1, 1);
+VALUES ('artmath', 'คุณมีพื้นฐานภาษาอังกฤษที่ดีหรือไม่?', 1, 1);
 
 -- ตัวอย่างคำถามสำหรับแผน MOU
 INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) 
-VALUES ('mou', 'คุณสนใจทำงานในธุรกิจค้าปลีกหรือไม่?', 1, 1);
+VALUES ('cpall', 'คุณสนใจทำงานในธุรกิจค้าปลีกหรือไม่?', 1, 1);
 ```
 
 ## วิธีการใช้งาน
@@ -63,7 +63,7 @@ VALUES ('รหัสแผน', 'คำถามของคุณ', ลำด�
 ```
 
 **พารามิเตอร์:**
-- `plan_code`: รหัสแผนการเรียน (เช่น 'sci', 'eng', 'mou')
+- `plan_code`: รหัสแผนการเรียน (เช่น 'scimath', 'artmath', 'cpall')
 - `question`: ข้อความคำถาม
 - `order`: ลำดับการแสดงผล (เริ่มจาก 1)
 - `required`: 
@@ -116,7 +116,7 @@ WHERE s.id = รหัสนักเรียน;
 1. **quota.sql** - สคริปต์สร้างตารางฐานข้อมูล
 2. **functions/Plan.php** - ฟังก์ชัน:
    - `getPlanQuestions()` - ดึงคำถามของแผนการเรียน
-   - `saveQuestionAnswers()` - บันทึกคำตอบ
+   - `submitChoices()` - บันทึกแผนที่เลือกพร้อมคำตอบ
 3. **choose.php** - หน้าเลือกแผนการเรียนพร้อม Modal คำถาม
 4. **components/planCard.php** - การ์ดแสดงข้อมูลแผนการเรียน
 

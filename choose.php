@@ -1,6 +1,7 @@
 <?php
 session_start();
 require './config/db.php';
+require './functions/Html.php';
 require './functions/Plan.php';
 require './functions/Auth.php';
 require './functions/Setting.php';
@@ -15,6 +16,7 @@ $student = getStudent($conn, $_SESSION['studentId']);
 
 if (!isset($_SESSION['agree'])) {
     header('location: ./account.php');
+    exit();
 }
 
 if (isset($student['plan']) && $student['plan'] !== '') {
@@ -22,21 +24,20 @@ if (isset($student['plan']) && $student['plan'] !== '') {
     exit();
 }
 
+$isOpen = registrationOpen($settings);
+$error = null;
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $plan = $_POST['plan'];
-    
-    // Handle question answers if provided
-    if (isset($_POST['questions'])) {
-        $questionAnswers = [];
-        foreach ($_POST['questions'] as $questionId => $answer) {
-            $questionAnswers[$questionId] = ($answer === 'true' || $answer === '1') ? 1 : 0;
+    if (!csrfValid()) {
+        $error = 'หน้านี้หมดอายุ กรุณาเลือกใหม่อีกครั้ง';
+    } elseif (!$isOpen) {
+        $error = 'ปิดรับสมัครแล้ว';
+    } else {
+        $error = submitChoices($conn, $_SESSION['studentId'], $_POST['plans'] ?? null, $_POST['questions'] ?? []);
+        if ($error === null) {
+            header('location:./info.php');
+            exit();
         }
-        saveQuestionAnswers($conn, $_SESSION['studentId'], $questionAnswers);
-    }
-    
-    if (PickPlan($conn, $_SESSION['studentId'], $plan)) {
-        header('location:./info.php');
-        exit();
     }
 }
 
@@ -69,7 +70,7 @@ $plans = getPlans($conn);
                     <h3 class="text-danger" id="countdownDisplay"></h3>
                     <div style="color: #ff5656;" id="aboutTime">
                         <h4><i class="bi bi-heart-fill"></i></h4>
-                        <h5 class="fw-bolder">สามารถตัดสินใจได้เพียง 1 ครั้ง</h5>
+                        <h5 class="fw-bolder">ยืนยันการสมัครได้เพียง 1 ครั้ง</h5>
                     </div>
 
                     <?php
@@ -118,135 +119,175 @@ $plans = getPlans($conn);
             </div>
             <?php include './components/profileInfo.php'; ?>
             <hr>
-            <form method="post" id="pickPlan" class="card-background" data-aos="zoom-in" data-aos-delay="400" data-aos-duration="1000">
-                <h6 class="mb-5"><span>กรุณา<strong>เลือกแผนการเรียน</strong>ที่ต้องการสมัคร</span></h6>
+            <?php if ($error !== null) : ?>
+                <div class="alert alert-danger" role="alert"><?= h($error) ?></div>
+            <?php endif; ?>
+            <form method="post" id="pickPlan" class="card-background">
+                <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+                <div id="planInputs"></div>
+                <h5>เลือกแผนการเรียนได้สูงสุด <?= MAX_CHOICES ?> แผน เรียงตามลำดับที่ต้องการ</h5>
+                <p class="mb-1">แผนที่กดเลือกก่อนคืออันดับ 1 เลือกเพียง 1 หรือ 2 แผนก็ได้</p>
+                <p class="mb-4 text-muted">เครื่องหมาย <i class="bi bi-check-lg text-success"></i> / <i class="bi bi-x-lg text-danger"></i>
+                    เป็นข้อมูลเบื้องต้นเท่านั้น คณะกรรมการจะคัดกรองตามคุณสมบัติภายหลังว่านักเรียนได้แผนใด</p>
                 <div class="row">
                     <?php foreach ($plans as $plan) : ?>
-                        <?php
-
-                        $plan;
-                        include './components/planCard.php';
-
-                        ?>
+                        <?php include './components/planCard.php'; ?>
                     <?php endforeach; ?>
+                </div>
+
+                <!-- คำถามของแต่ละแผน แสดงเฉพาะแผนที่เลือก -->
+                <div class="modal fade" id="questionModal" tabindex="-1" aria-labelledby="questionModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="questionModalLabel">คำถามเพิ่มเติม</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <p class="text-warning">กรุณาตอบคำถามต่อไปนี้ก่อนยืนยันการสมัคร</p>
+                                <div id="questionList">
+                                    <?php foreach ($plans as $plan) : ?>
+                                        <?php $questions = getPlanQuestions($conn, $plan['code']); ?>
+                                        <?php if ($questions) : ?>
+                                            <fieldset class="plan-questions d-none" data-code="<?= h($plan['code']) ?>" disabled>
+                                                <h6><?= h($plan['name']) ?></h6>
+                                                <?php foreach ($questions as $question) : ?>
+                                                    <div class="mb-3 p-3 border rounded question" data-required="<?= (int)$question['required'] ?>">
+                                                        <p class="fw-bold mb-2"><?= h($question['question']) ?> <?php if ($question['required']) : ?><span class="text-danger">*</span><?php endif; ?></p>
+                                                        <?php foreach (['1' => 'ใช่', '0' => 'ไม่ใช่'] as $value => $label) : ?>
+                                                            <label class="form-check d-block">
+                                                                <input class="form-check-input" type="radio" name="questions[<?= (int)$question['id'] ?>]" value="<?= $value ?>">
+                                                                <span class="form-check-label"><?= $label ?></span>
+                                                            </label>
+                                                        <?php endforeach; ?>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </fieldset>
+                                        <?php endif; ?>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                                <button type="button" class="btn btn-primary" id="submitAnswers">ถัดไป</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </form>
         </div>
     </main>
-    
-    <!-- Modal for Yes/No Questions -->
-    <div class="modal fade" id="questionModal" tabindex="-1" aria-labelledby="questionModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="questionModalLabel">คำถามเพิ่มเติม</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body" id="questionContent">
-                    <!-- Questions will be loaded here -->
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
-                    <button type="button" class="btn btn-primary" id="submitAnswers">ยืนยันการเลือกแผนการเรียน</button>
-                </div>
+
+    <?php if ($isOpen) : ?>
+        <div id="choiceBar" class="choice-bar d-none">
+            <div class="container">
+                <ol id="choiceList" class="list-unstyled mb-2"></ol>
+                <button type="button" class="btn btn-success w-100" id="confirmChoices"></button>
             </div>
         </div>
-    </div>
-    
+    <?php endif; ?>
+
     <?php require 'helper/source/footer.php' ?>
     <?php require 'helper/source/script.php' ?>
     <script>
         AOS.init();
-        
-        let selectedPlanCode = null;
-        let planQuestions = {};
-        
-        // Fetch questions for all plans on page load
-        <?php foreach ($plans as $plan) : ?>
-        <?php 
-            $planQuestions = getPlanQuestions($conn, $plan['code']); 
-            if (!empty($planQuestions)) :
-        ?>
-        planQuestions['<?php echo $plan['code']; ?>'] = <?php echo json_encode($planQuestions); ?>;
-        <?php endif; ?>
-        <?php endforeach; ?>
-        
-        function confirmForm(planCode) {
-            selectedPlanCode = planCode;
-            
-            // Check if this plan has questions
-            if (planQuestions[planCode] && planQuestions[planCode].length > 0) {
-                // Show modal with questions first
-                showQuestionsModal(planCode);
-            } else {
-                // No questions, proceed directly to random code confirmation
-                showRandomCodeConfirmation(planCode, {});
+
+        const maxChoices = <?= MAX_CHOICES ?>;
+        const cards = [...document.querySelectorAll('.plan-card')];
+        const choiceBar = document.getElementById('choiceBar');
+        const questionModal = document.getElementById('questionModal');
+        let chosen = []; // รหัสแผนเรียงตามอันดับ
+
+        const planName = code => cards.find(card => card.dataset.code === code).dataset.name;
+
+        function toggle(code) {
+            if (chosen.includes(code)) {
+                chosen = chosen.filter(item => item !== code);
+            } else if (chosen.length < maxChoices) {
+                chosen.push(code);
             }
+            render();
         }
-        
-        function showQuestionsModal(planCode) {
-            const questions = planQuestions[planCode];
-            let html = '<div class="mb-3"><p class="text-warning">กรุณาตอบคำถามต่อไปนี้ก่อนยืนยันการเลือกแผนการเรียน</p></div>';
-            
-            questions.forEach((question, index) => {
-                html += `
-                    <div class="mb-4 p-3 border rounded">
-                        <p class="fw-bold mb-3">${index + 1}. ${question.question} ${question.required ? '<span class="text-danger">*</span>' : ''}</p>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="question_${question.id}" id="question_${question.id}_yes" value="1" ${question.required ? 'required' : ''}>
-                            <label class="form-check-label" for="question_${question.id}_yes">
-                                ใช่
-                            </label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="question_${question.id}" id="question_${question.id}_no" value="0" ${question.required ? 'required' : ''}>
-                            <label class="form-check-label" for="question_${question.id}_no">
-                                ไม่ใช่
-                            </label>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            document.getElementById('questionContent').innerHTML = html;
-            
-            // Show modal
-            const modal = new bootstrap.Modal(document.getElementById('questionModal'));
-            modal.show();
+
+        function moveUp(index) {
+            [chosen[index - 1], chosen[index]] = [chosen[index], chosen[index - 1]];
+            render();
         }
-        
-        document.getElementById('submitAnswers')?.addEventListener('click', function() {
-            const questions = planQuestions[selectedPlanCode];
-            const answers = {};
-            let allAnswered = true;
-            
-            // Collect answers
-            questions.forEach(question => {
-                const selectedAnswer = document.querySelector(`input[name="question_${question.id}"]:checked`);
-                if (selectedAnswer) {
-                    answers[question.id] = selectedAnswer.value;
-                } else if (question.required) {
-                    allAnswered = false;
-                }
+
+        function smallButton(text, label, onClick) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm btn-outline-secondary ms-1';
+            button.textContent = text;
+            button.setAttribute('aria-label', label);
+            button.addEventListener('click', onClick);
+            return button;
+        }
+
+        function render() {
+            cards.forEach(card => {
+                const button = card.querySelector('.plan-toggle');
+                if (!button) return;
+                const rank = chosen.indexOf(card.dataset.code) + 1;
+                button.textContent = rank ? `อันดับ ${rank} ✓ (กดเพื่อยกเลิก)` : 'เลือกแผนนี้';
+                button.disabled = !rank && chosen.length >= maxChoices;
+                button.classList.toggle('btn-success', rank > 0);
+                button.classList.toggle('btn-primary', !rank);
             });
-            
-            if (!allAnswered) {
-                alert('กรุณาตอบคำถามที่จำเป็นทั้งหมด');
-                return;
-            }
-            
-            // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('questionModal'));
-            modal.hide();
-            
-            // Show random code confirmation after questions
-            showRandomCodeConfirmation(selectedPlanCode, answers);
-        });
-        
-        function showRandomCodeConfirmation(planCode, answers) {
+
+            const list = document.getElementById('choiceList');
+            list.replaceChildren(...chosen.map((code, index) => {
+                const item = document.createElement('li');
+                item.className = 'd-flex align-items-center mb-1';
+                const text = document.createElement('span');
+                text.className = 'flex-grow-1';
+                text.textContent = `อันดับ ${index + 1}: ${planName(code)}`;
+                item.append(text);
+                if (index > 0) item.append(smallButton('▲', 'เลื่อนอันดับขึ้น', () => moveUp(index)));
+                item.append(smallButton('✕', 'ยกเลิกแผนนี้', () => toggle(code)));
+                return item;
+            }));
+            choiceBar.classList.toggle('d-none', chosen.length === 0);
+            document.getElementById('confirmChoices').textContent = `ยืนยันการสมัคร (${chosen.length} แผน)`;
+            document.body.style.paddingBottom = chosen.length ? `${choiceBar.offsetHeight}px` : '';
+        }
+
+        // เปิดเฉพาะคำถามของแผนที่เลือก เรียงตามอันดับ คืนค่าจำนวนชุดคำถาม
+        function prepareQuestions() {
+            const list = document.getElementById('questionList');
+            let shown = 0;
+            list.querySelectorAll('.plan-questions').forEach(set => {
+                set.disabled = true;
+                set.classList.add('d-none');
+            });
+            chosen.forEach(code => {
+                const set = list.querySelector(`.plan-questions[data-code="${code}"]`);
+                if (!set) return;
+                set.disabled = false;
+                set.classList.remove('d-none');
+                list.append(set);
+                shown++;
+            });
+            return shown;
+        }
+
+        function confirmWithCode() {
             const randomCode = Math.floor(100000 + Math.random() * 900000);
+            const summary = document.createElement('div');
+            chosen.forEach((code, index) => {
+                const line = document.createElement('p');
+                line.className = 'mb-1';
+                line.textContent = `อันดับ ${index + 1}: ${planName(code)}`;
+                summary.append(line);
+            });
+            const hint = document.createElement('p');
+            hint.className = 'mt-3 mb-0';
+            hint.textContent = `กรุณาพิมพ์เลข ${randomCode} เพื่อยืนยันการสมัคร`;
+            summary.append(hint);
+
             Swal.fire({
                 title: 'ยืนยันการสมัครเรียน',
-                text: `กรุณาพิมพ์เลข ${randomCode} เพื่อยืนยันการสมัครแผนการเรียน`,
+                html: summary,
                 input: 'text',
                 inputPlaceholder: `${randomCode}`,
                 showCancelButton: true,
@@ -255,51 +296,49 @@ $plans = getPlans($conn);
                 confirmButtonText: 'ยืนยัน',
                 cancelButtonText: 'ยกเลิก',
                 preConfirm: (inputCode) => {
-                    if (!inputCode || isNaN(inputCode) || inputCode != randomCode) {
+                    if (String(inputCode).trim() !== String(randomCode)) {
                         Swal.showValidationMessage('คุณใส่รหัสยืนยันผิดโปรดลองใหม่อีกครั้ง');
                         return false;
                     }
                     return true;
                 },
-                allowOutsideClick: () => !Swal.isLoading() 
             }).then((result) => {
-                if (result.isConfirmed) {
-                    Swal.fire({
-                        title: "สมัครเรียนเรียบร้อย",
-                        icon: "success",
-                        confirmButtonColor: '#51e290',
-                        confirmButtonText: 'ตกลง'
-                    }).then(() => {
-                        submitPlanChoice(planCode, answers);
-                    });
-                }
+                if (!result.isConfirmed) return;
+                document.getElementById('planInputs').replaceChildren(...chosen.map(code => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'plans[]';
+                    input.value = code;
+                    return input;
+                }));
+                document.getElementById('pickPlan').submit();
             });
         }
-        
-        function submitPlanChoice(planCode, answers) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '';
-            
-            // Add plan code
-            const planInput = document.createElement('input');
-            planInput.type = 'hidden';
-            planInput.name = 'plan';
-            planInput.value = planCode;
-            form.appendChild(planInput);
-            
-            // Add answers
-            for (const [questionId, answer] of Object.entries(answers)) {
-                const answerInput = document.createElement('input');
-                answerInput.type = 'hidden';
-                answerInput.name = `questions[${questionId}]`;
-                answerInput.value = answer;
-                form.appendChild(answerInput);
+
+        cards.forEach(card => card.querySelector('.plan-toggle')
+            ?.addEventListener('click', () => toggle(card.dataset.code)));
+
+        // กด Enter ในฟอร์มต้องไม่ส่งข้อมูลข้ามขั้นตอนยืนยัน
+        document.getElementById('pickPlan').addEventListener('submit', event => event.preventDefault());
+
+        document.getElementById('confirmChoices')?.addEventListener('click', () => {
+            if (prepareQuestions()) {
+                (bootstrap.Modal.getInstance(questionModal) || new bootstrap.Modal(questionModal)).show(); // Bootstrap 5.0.0 ไม่มี getOrCreateInstance
+            } else {
+                confirmWithCode();
             }
-            
-            document.body.appendChild(form);
-            form.submit();
-        }
+        });
+
+        document.getElementById('submitAnswers').addEventListener('click', () => {
+            const missing = [...questionModal.querySelectorAll('fieldset:not([disabled]) .question[data-required="1"]')]
+                .some(question => !question.querySelector('input:checked'));
+            if (missing) {
+                alert('กรุณาตอบคำถามที่จำเป็นทั้งหมด');
+                return;
+            }
+            questionModal.addEventListener('hidden.bs.modal', confirmWithCode, { once: true });
+            bootstrap.Modal.getInstance(questionModal).hide();
+        });
     </script>
 
 </body>

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require './config/db.php';
+require './functions/Html.php';
 require './functions/Plan.php';
 require './functions/Auth.php';
 
@@ -54,14 +55,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST'){
                 <h4>แนวปฏิบัติและข้อควรทราบ</h4>
                 <p>ในการสมัครเรียน (รอบโควตา) สำหรับนักเรียนชั้นมัธยมศึกษาปีที่ 3 โรงเรียนภูเขียว มีแนวปฏิบัติและข้อควรทราบ ดังนี้</p>
                 <ul>
-                    <li>มีแผนการเรียนให้สมัครทั้งสิ้น 3 แผนการเรียน ดังนี้
+                    <?php $plans = getPlans($conn); ?>
+                    <li>มีแผนการเรียนให้สมัครทั้งสิ้น <?= count($plans) ?> แผนการเรียน ดังนี้
                         <ol>
-                            <li>แผนการเรียนวิทยาศาสตร์ – คณิตศาสตร์</li>
-                            <li>แผนการเรียนภาษาอังกฤษ – คณิตศาสตร์</li>
-                            <li>แผนการเรียนการจัดการธุรกิจการค้าสมัยใหม่ : MOU CP ALL</li>
+                            <?php foreach ($plans as $plan) : ?>
+                                <li><?= h($plan['name']) ?></li>
+                            <?php endforeach; ?>
                         </ol>
                     </li>
-                    <li>นักเรียน<strong><span id="span-danger--account">สามารถสมัครได้เพียง 1 แผนการเรียน</span></strong></li>
+                    <li>นักเรียน<strong><span id="span-danger--account">เลือกสมัครได้สูงสุด <?= MAX_CHOICES ?> แผนการเรียน โดยเรียงลำดับที่ต้องการ</span></strong> และยืนยันได้เพียง 1 ครั้ง</li>
+                    <li>คณะกรรมการจะคัดกรองตามคุณสมบัติและเกณฑ์ภายหลังว่านักเรียนได้เรียนแผนใด การเลือกอันดับไม่ได้หมายความว่าได้รับการคัดเลือกแล้ว</li>
                     <li>หากต้องการเปลี่ยนแปลงแผนการเรียนที่สมัครนักเรียนจะต้องส่งแบบฟอร์ม <a href="https://drive.google.com/file/d/17p5Unp99m6RwB53ny6BSSKGPxJb9n6fU/view?usp=sharing" target="_blank">นร.01.1</a> ที่ห้องวิชาการ โรงเรียนภูเขียว</li>
                 </ul>
                 <form method="post" action="">

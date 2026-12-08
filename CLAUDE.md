@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Thai-language student registration system for Phukhieo School's quota admission program. Students authenticate using their student ID and national ID (CID), then select from available academic plans (Science-Math, English-Math, or Business Management). The system validates student eligibility based on GPA requirements, behavior scores, and grade criteria.
+This is a Thai-language student registration system for Phukhieo School's quota admission program. Students authenticate using their student ID and national ID (CID), then rank up to 3 study plans. Criteria (GPA, behavior, failed grades) are shown for information only; a committee screens applicants later and records the assigned plan.
 
 ## Development Commands
 
@@ -44,10 +44,11 @@ php -S 127.0.0.1:8000
 ### Core Flow
 1. **Authentication** (`auth.php`) - Validates student via student_id + CID lookup
 2. **Account Agreement** (`account.php`) - Shows terms, stores agreement in session
-3. **Plan Selection** (`choose.php`) - Displays available plans with eligibility checks
+3. **Plan Selection** (`choose.php`) - Student ranks 1-3 plans, answers their questions, confirms once with a code
    - **NEW:** Plans can now have yes/no questions that students must answer before confirming
-4. **Confirmation** (`info.php`) - Shows selected plan details
-5. **Public Views** (`students.php`, `statistics.php`) - List applicants and show statistics
+4. **Confirmation** (`info.php`) - Shows all chosen plans in rank order
+5. **Public Views** (`students.php`, `statistics.php`) - List applicants (1st choice only) and show statistics
+6. **Committee** (`committee.php`) - Password page: choices with grades (no national ID), CSV export, record `assigned_plan`. Returns 404 unless `STAFF_PASSWORD_HASH` is set in `.env`
 
 ### Database Schema
 
@@ -55,13 +56,14 @@ php -S 127.0.0.1:8000
 - Stores student records imported from school system
 - Key fields: `student_id`, `cid`, `name`, `room`, `student_number`
 - Academic data: `GPAX`, `GPA_MAT`, `GPA_SCI`, `GPA_ENG`, `GPA_Fail`, `behavior_pass`
-- Selected plan: `plan` (foreign key to plans.code)
+- Choices: `plan` (1st), `plan2`, `plan3` (plans.code, empty = none); `assigned_plan` = committee result
 
 **plans** table:
 - Academic plans students can choose from
 - Requirements: `min_GPAX`, `min_GPA_MAT`, `min_GPA_SCI`
 - Flags: `allow_ungrade`, `allow_not_meet_req`, `allow_behavior_fail`
 - Display: `name`, `img_cover`, `color`, `order`
+- `active`: 0 hides a past year's plan without deleting it
 
 **system_settings** table:
 - Controls registration window: `registration_enabled`, `registration_start_date`, `registration_end_date`
@@ -73,9 +75,12 @@ php -S 127.0.0.1:8000
 - `getStudent($conn, $studentId)` - Fetches student with joined plan details
 
 **Plan.php**:
-- `getPlans($conn)` - Returns all plans with student counts
-- `PickPlan($conn, $studentId, $planCode)` - Assigns plan to student (validates plan exists first)
-- `getPlanStatistics($conn)` - Groups student counts by plan for charts
+- `MAX_CHOICES` - 3
+- `getPlans($conn)` - Active plans with `num_first` and `num_all`
+- `planCriteria($student, $plan)` / `meetsPlan($student, $plan)` - Information only, never blocks applying
+- `studentChoices($student)` - Chosen plan codes in rank order
+- `submitChoices($conn, $studentId, $codes, $answers)` - Validates and saves once; returns an error message or null
+- `getPlanQuestions`, `getStudentQuestionAnswers`
 
 **Student.php**:
 - `getStudentsWithPlans($conn, $selectedRoom)` - Lists all applicants with optional room filter
@@ -89,7 +94,7 @@ php -S 127.0.0.1:8000
 - Flow redirects: auth → account → choose → info
 
 ### Component System
-- `components/planCard.php` - Renders plan card with eligibility validation (included in loop)
+- `components/planCard.php` - Plan card with criteria check marks (included in loop)
 - `components/profileInfo.php` - Shows student information banner
 - `helper/source/` - Contains reusable HTML fragments (header, footer, scripts, icons, links)
 
@@ -126,21 +131,11 @@ REGULATION_URL=https://phukhieo.ac.th/68ns1/
 
 ## Important Implementation Details
 
-### Student Eligibility Validation
-Plan eligibility is checked in `components/planCard.php`:
-1. Registration period must be active (`system_settings`)
-2. Student's GPAX ≥ plan's `min_GPAX`
-3. Student's GPA_MAT ≥ plan's `min_GPA_MAT`
-4. Student's GPA_SCI ≥ plan's `min_GPA_SCI`
-5. Student must have `behavior_pass` === 1 (no behavior demerits over 100)
-6. Student must have `GPA_Fail` === 0 (no failing grades: 0, ร, มส, มผ)
-
-All conditions must pass for the apply button to appear.
-
-### Plan Selection Restrictions
-- Students can only select **one plan** per session
-- Changes require submitting form นร.01.1 to school office
-- Selection is permanent once submitted (controlled by session + DB state)
+### Selection Rules
+- 1-3 different active plans, ranked; any group may be mixed
+- Criteria do not block applying; the committee decides later
+- Registration window (`system_settings`) is checked on the server as well as in the page
+- One submission only; changes require form นร.01.1 at the school office
 
 ### Vendor Directory Check
 The application explicitly checks for the `vendor/` directory in `config/db.php:5-7` and displays a Thai error message instructing users to run `composer install` if missing. Never commit vendor/ to git.
@@ -156,39 +151,22 @@ All user-facing text, error messages, and database content are in Thai. Maintain
 
 ## Database Seeding
 The `quota.sql` file includes INSERT statements for:
-- 3 default academic plans (sci, eng, mou)
+- 7 study plans (p10sci, comai, scimath, artmath, chinese, career, cpall)
 - Default system_settings record with 2024-12-09 to 2024-12-11 registration window
 - **NEW:** Tables for plan questions (`plan_questions`) and student answers (`student_question_answers`)
 
 When working with the database, maintain UTF-8MB4 encoding throughout.
 
-## Recent Updates (2026-01-12)
+## Upgrading an existing database
+Back it up, then run `migrations/2570_three_plan_choices.sql` once. It adds the new columns, hides old plans and adds this year's 7.
 
-### Plan Questions Feature
-A new feature has been added to allow plans to have yes/no questions that students must answer before confirming their plan selection.
+## Tests
+`php tests/choices_test.php` against a database whose name ends in `_test`, loaded from `quota.sql`.
 
-**Key Changes:**
-1. **Database Tables:**
-   - `plan_questions`: Stores questions for each plan
-   - `student_question_answers`: Stores student responses
+## Plan questions
+Optional yes/no questions per plan (`plan_questions`, `student_question_answers`); see `PLAN_QUESTIONS_GUIDE.md`.
 
-2. **New Functions** (in `functions/Plan.php`):
-   - `getPlanQuestions($conn, $planCode)`: Retrieves questions for a specific plan
-   - `saveQuestionAnswers($conn, $studentId, $answers)`: Saves student's question responses
-
-3. **UI Updates** (in `choose.php`):
-   - Bootstrap modal to display questions
-   - JavaScript to handle question flow and validation
-   - Integration with existing plan selection process
-
-4. **Usage:**
-   - Questions are optional per plan (plans without questions work as before)
-   - Questions can be marked as required or optional
-   - Answers are saved before plan selection is confirmed
-   - See `PLAN_QUESTIONS_GUIDE.md` for detailed documentation
-
-**To add questions to a plan:**
 ```sql
-INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`) 
-VALUES ('sci', 'คุณมีความสนใจในวิทยาศาสตร์หรือไม่?', 1, 1);
+INSERT INTO `plan_questions` (`plan_code`, `question`, `order`, `required`)
+VALUES ('scimath', 'คุณมีความสนใจในวิทยาศาสตร์หรือไม่?', 1, 1);
 ```

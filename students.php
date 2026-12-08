@@ -54,7 +54,7 @@ $students = getStudentsWithPlans($conn, $selectedRoom);
                             <th>ชื่อ</th>
                             <th style="width: 75px;">ห้อง</th>
                             <th style="width: 75px;">เลขที่</th>
-                            <th>แผนการเรียน</th>
+                            <th>แผนการเรียน (อันดับ 1)</th>
                         </tr>
                     </thead>
                     <?php $i = 1;
