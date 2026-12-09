@@ -88,6 +88,10 @@ $pageTitle = 'เลือกแผนการเรียน';
         <form method="post" id="pickPlan" novalidate>
             <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
             <div id="planInputs"></div>
+            <div class="notice notice-err" id="serverError" role="alert"<?= $error === null ? ' hidden' : '' ?>>
+                <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+                <div><?= $error !== null ? h($error) : '' ?></div>
+            </div>
 
             <!-- ขั้นที่ 2: เลือกแผน -->
             <section id="stepPick" aria-labelledby="pickTitle"<?= $step === 3 ? ' hidden' : '' ?>>
@@ -113,10 +117,6 @@ $pageTitle = 'เลือกแผนการเรียน';
             <!-- ขั้นที่ 3: ตรวจสอบและยืนยัน -->
             <section id="stepReview" aria-labelledby="reviewTitle"<?= $step === 3 ? '' : ' hidden' ?>>
                 <h1 class="page-title" id="reviewTitle" tabindex="-1">ตรวจสอบและยืนยัน</h1>
-                <div class="notice notice-err" id="serverError" role="alert"<?= $error === null ? ' hidden' : '' ?>>
-                    <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
-                    <div><?= $error !== null ? h($error) : '' ?></div>
-                </div>
 
                 <h2>อันดับที่เลือก</h2>
                 <ol class="review-list" id="reviewList"></ol>
