@@ -1,102 +1,84 @@
 <?php
+session_start();
 require './config/db.php';
 require './functions/Html.php';
 require './functions/Plan.php';
+require './functions/View.php';
 
 $planCounts = getPlans($conn);
-
-function hexToRgba($hex, $alpha = 0.2) {
-    $hex = ltrim($hex, '#');
-
-    $r = hexdec(substr($hex, 0, 2));
-    $g = hexdec(substr($hex, 2, 2));
-    $b = hexdec(substr($hex, 4, 2));
-
-    return "rgba($r, $g, $b, $alpha)";
-}
-
-
+$totalFirst = array_sum(array_column($planCounts, 'num_first'));
+$pageTitle = 'สถิติการสมัครเรียน';
+$chartData = array_map(fn($plan) => [
+    // ชื่อยาวตัดเป็นหลายบรรทัดในกราฟ
+    'label' => array_values(array_filter([...explode(' : ', planShortName($plan['name'])), planRoom($plan['name'])])),
+    'first' => (int)$plan['num_first'],
+    'all' => (int)$plan['num_all'],
+    'color' => planColor($plan['code']),
+], $planCounts);
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>สถิติการสมัครเรียน | โรงเรียนภูเขียว</title>
-    <?php require 'helper/source/icon.php'; ?>
-    <link rel="stylesheet" href="helper/bootstrap/css/bootstrap.min.css">
-    <script src="https://kit.fontawesome.com/5134196601.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="helper/style.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <?php require 'helper/source/head.php'; ?>
 </head>
 
-<body style="font-family: Prompt, sans-serif;">
-    <?php require 'helper/source/header.php' ?>
-    <main>
-        <div class="container">
+<body>
+    <?php require 'helper/source/header.php'; ?>
+    <main class="page">
+        <h1 class="page-title">สถิติการสมัครเรียน <span class="page-sub">· เลือกเป็นอันดับ 1 รวม <?= (int)$totalFirst ?> คน</span></h1>
+        <div class="stat-list">
             <?php foreach ($planCounts as $plan) : ?>
-                <p style="background-color: <?= h(hexToRgba((string)$plan['color'], 0.2)) ?>;" class="card-background">
-                    <?= h($plan['name']) ?> : เลือกเป็นอันดับแรก <strong><?= (int)$plan['num_first'] ?></strong> คน
-                    (รวมทุกอันดับ <?= (int)$plan['num_all'] ?> คน)
-                </p>
+                <div class="card-x stat-item" style="<?= h(planStyle($plan['code'])) ?>">
+                    <p class="stat-name"><?= roomChip($plan['code'], $plan['name']) ?> <?= planNameHtml(planShortName($plan['name'])) ?></p>
+                    <p class="stat-nums">
+                        <span><strong><?= (int)$plan['num_first'] ?></strong> คน เลือกเป็นอันดับ 1</span>
+                        <span><strong><?= (int)$plan['num_all'] ?></strong> คน รวมทุกอันดับ</span>
+                    </p>
+                </div>
             <?php endforeach; ?>
-            <div class="card-background">
-                <div style="position: relative; height: 460px;"><canvas id="myChart"></canvas></div>
-            </div>
+        </div>
+        <div class="card-x chart-card">
+            <h2>เปรียบเทียบจำนวนผู้เลือก</h2>
+            <div class="chart-box"><canvas id="myChart" role="img" aria-label="กราฟแท่งแนวนอนเปรียบเทียบจำนวนผู้เลือกอันดับ 1 และทุกอันดับของแต่ละแผน ตัวเลขเดียวกับรายการด้านบน"></canvas></div>
         </div>
     </main>
 
-    <?php require 'helper/source/footer.php' ?>
-    <?php require 'helper/source/script.php' ?>
+    <?php require 'helper/source/footer.php'; ?>
+    <?php require 'helper/source/scripts.php'; ?>
+    <script src="helper/vendor/chartjs/chart.umd.min.js"></script>
     <script>
-        AOS.init();
-        let planData = <?php echo json_encode($planCounts); ?>;
+        const planData = <?= json_encode($chartData, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE) ?>;
+        Chart.defaults.font.family = "'Noto Sans Thai', sans-serif";
+        Chart.defaults.font.size = 14;
+        Chart.defaults.color = '#1B2430';
 
-        let labels = planData.map(plan => plan.name);
-        let firstChoices = planData.map(plan => plan.num_first);
-        let allChoices = planData.map(plan => plan.num_all);
-        let colors = planData.map(plan => /^#[0-9a-f]{6}$/i.test(plan.color) ? plan.color : '#d63384');
-
-        let ctx = document.getElementById('myChart').getContext('2d');
-        let myChart = new Chart(ctx, {
+        new Chart(document.getElementById('myChart'), {
             type: 'bar',
             data: {
-                labels: labels,
+                labels: planData.map(plan => plan.label),
                 datasets: [{
                     label: 'เลือกเป็นอันดับ 1',
-                    data: firstChoices,
-                    backgroundColor: colors,
+                    data: planData.map(plan => plan.first),
+                    backgroundColor: planData.map(plan => plan.color),
                 }, {
                     label: 'เลือกทุกอันดับ',
-                    data: allChoices,
-                    backgroundColor: colors.map(color => color + '55'),
+                    data: planData.map(plan => plan.all),
+                    backgroundColor: planData.map(plan => plan.color + '55'),
+                    borderColor: planData.map(plan => plan.color),
+                    borderWidth: 1,
                 }]
             },
             options: {
                 indexAxis: 'y', // แท่งแนวนอน ให้เห็นชื่อแผนครบบนมือถือ
                 maintainAspectRatio: false,
                 scales: {
-                    x: {
-                        beginAtZero: true,
-                        ticks: { precision: 0 }
-                    },
-                    y: {
-                        ticks: {
-                            autoSkip: false,
-                            callback: index => labels[index].split(/ (?=\(|: )|(?=การค้า)/) // ตัดชื่อยาวเป็นหลายบรรทัด
-                        }
-                    }
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { ticks: { autoSkip: false } }
                 }
             }
         });
     </script>
-
-
-
-
 </body>
 
 </html>

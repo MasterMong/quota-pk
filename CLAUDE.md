@@ -97,16 +97,16 @@ php -S 127.0.0.1:8000
 - Flow redirects: auth → account → choose → info
 
 ### Component System
-- `components/planCard.php` - Plan card with criteria check marks (included in loop)
-- `components/profileInfo.php` - Shows student information banner
-- `helper/source/` - Contains reusable HTML fragments (header, footer, scripts, icons, links)
+- `functions/View.php` - Display helpers only (no rules): plan colours by plan code (`PLAN_COLORS`), `planStyle`, `planShortName`, `planNameHtml`, `registrationPhase`, `thaiDate`, `planCriteriaView`, chips
+- `components/planCard.php` - Plan card of step 2 (included in loop); `components/profileInfo.php` - step 1 student and grade panel (loads the student itself if the page did not); `components/studentCard.php`, `components/stepper.php`
+- `helper/source/` - Shared page pieces: `head.php` (set `$pageTitle` first), `header.php`, `footer.php`, `scripts.php` (include once at the end of each page)
 
 ### Frontend
-- Bootstrap 5 for styling
-- AOS (Animate On Scroll) library for animations
-- Font Awesome and Bootstrap Icons
-- Custom animations in `helper/home.css`
-- Client-side countdown timer in `choose.php` validates registration window
+- Direction "Clear Navy" (spec `03-ui-clear-navy.md`): one stylesheet `helper/app.css` with CSS variables, 16px body text, 48px tap targets, mobile first
+- Bootstrap 5.0.2 (local `helper/bootstrap/`) for grid, modal and collapse
+- Everything is self-hosted in `helper/vendor/`: Noto Sans Thai (fonts), Bootstrap Icons (icons, used instead of text check marks), Chart.js (statistics page). No CDN, no AOS, no Font Awesome
+- `choose.php` is one page with client-side steps (pick, then review and confirm); the code dialog and the tick box sit in front of the single POST. The server still checks everything again
+- `index.php` shows the closing date with a small countdown; the server checks the registration window too
 
 ## Configuration
 

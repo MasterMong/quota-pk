@@ -1,71 +1,116 @@
 <?php
+session_start();
 require './config/db.php';
-$regulation_url = $_ENV['REGULATION_URL'] ?? '';
-?>
+require './functions/Html.php';
+require './functions/Plan.php';
+require './functions/Setting.php';
+require './functions/View.php';
 
+$settings = getSystemSettings($conn);
+$phase = registrationPhase($settings);
+$plans = getPlans($conn);
+$regulationUrl = $_ENV['REGULATION_URL'] ?? '';
+$period = $_ENV['ACADEMIC_PERIOD'] ?? '';
+$pageTitle = 'รับสมัครนักเรียน ม.4 โควตา';
+?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบสมัครนักเรียน | โรงเรียนภูเขียว</title>
-    <?php require 'helper/source/icon.php'; ?>
-    <?php require 'helper/source/link.php'; ?>
-    <link rel="stylesheet" href="helper/home.css">
-    <script src="https://kit.fontawesome.com/5134196601.js" crossorigin="anonymous"></script>
+    <?php require 'helper/source/head.php'; ?>
 </head>
 <body>
-    <div class="d-flex d-lg-flex align-items-center align-items-lg-center" id="main--home">
-        <div class="container text-center" data-aos-duration="1000">
-            <div class="animation-container">
-                <div class="lightning-container">
-                    <div class="lightning white"></div>
-                    <div class="lightning red"></div>
-                </div>
-                <div class="boom-container">
-                    <div class="shape circle big white"></div>
-                    <div class="shape circle white"></div>
-                    <div class="shape triangle big yellow"></div>
-                    <div class="shape disc white"></div>
-                    <div class="shape triangle blue"></div>
-                </div>
-                <div class="boom-container second">
-                    <div class="shape circle big white"></div>
-                    <div class="shape circle white"></div>
-                    <div class="shape disc white"></div>
-                    <div class="shape triangle blue"></div>
+    <?php require 'helper/source/header.php'; ?>
+    <main class="page">
+        <section class="hero">
+            <div class="hero-text">
+                <?php if ($period !== '') : ?>
+                    <p class="eyebrow"><i class="bi bi-mortarboard" aria-hidden="true"></i> <?= h($period) ?></p>
+                <?php endif; ?>
+                <h1>สมัครเรียนชั้นมัธยมศึกษาปีที่ 4</h1>
+                <p class="lead-text">ประเภทนักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม โรงเรียนภูเขียว</p>
+            </div>
+
+            <div class="card-x status-card status-<?= h($phase) ?>">
+                <?php if ($phase === 'open') : ?>
+                    <p><span class="chip chip-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> เปิดรับสมัครอยู่</span></p>
+                    <p class="status-line">ปิดรับสมัคร <strong><?= h(thaiDate($settings['registration_end_date'])) ?></strong></p>
+                    <a class="btn btn-cta" href="./auth.php">สมัครเลย <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                <?php elseif ($phase === 'notyet') : ?>
+                    <p><span class="chip chip-warn"><i class="bi bi-clock" aria-hidden="true"></i> ยังไม่เปิดรับสมัคร</span></p>
+                    <p class="status-line">เปิดรับสมัคร <strong><?= h(thaiDate($settings['registration_start_date'])) ?></strong></p>
+                    <p class="countdown" id="countdown"
+                       data-start="<?= (int)strtotime($settings['registration_start_date']) ?>"
+                       data-now="<?= time() ?>"><i class="bi bi-hourglass-split" aria-hidden="true"></i> <span id="countdownText"></span></p>
+                    <button class="btn btn-cta" type="button" disabled aria-disabled="true">สมัครเลย <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <?php else : ?>
+                    <p><span class="chip chip-neutral"><i class="bi bi-lock" aria-hidden="true"></i> ปิดรับสมัครแล้ว</span></p>
+                    <p class="status-line">ผู้ที่สมัครแล้วเข้าดูผลการสมัครของตนเองได้</p>
+                    <a class="btn btn-cta" href="./auth.php"><i class="bi bi-person-check" aria-hidden="true"></i> ดูผลการสมัครของฉัน</a>
+                <?php endif; ?>
+                <p class="hint"><i class="bi bi-info-circle" aria-hidden="true"></i> เข้าสู่ระบบด้วยเลขประจำตัวนักเรียน และเลขประจำตัวประชาชน 13 หลัก</p>
+            </div>
+        </section>
+
+        <section class="block">
+            <h2>สมัครง่าย 3 ขั้นตอน</h2>
+            <ol class="steps-list">
+                <li><span class="rank" aria-hidden="true">1</span> ตรวจข้อมูลของฉัน</li>
+                <li><span class="rank" aria-hidden="true">2</span> เลือกแผนการเรียนได้สูงสุด <?= MAX_CHOICES ?> อันดับ</li>
+                <li><span class="rank" aria-hidden="true">3</span> ตรวจทานและยืนยัน (ยืนยันได้ครั้งเดียว)</li>
+            </ol>
+        </section>
+
+        <section class="block">
+            <h2>แผนการเรียนที่เปิดรับ</h2>
+            <ul class="plan-rows">
+                <?php foreach ($plans as $plan) : ?>
+                    <li class="plan-row" style="<?= h(planStyle($plan['code'])) ?>">
+                        <span class="plan-row-name"><?= planNameHtml(planShortName($plan['name'])) ?></span>
+                        <?= roomChip($plan['code'], $plan['name']) ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+
+        <section class="block">
+            <div class="notice notice-info">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>
+                    <strong>ไม่ตรงเกณฑ์ก็สมัครได้</strong>
+                    <p>สมัครได้ทุกแผน คณะกรรมการจะพิจารณาภายหลัง</p>
                 </div>
             </div>
-            <img src="helper/media/pklogo.png" data-aos="zoom-in-up" data-aos-delay="100">
-            <h1 data-aos="zoom-in-up" data-aos-delay="150">สมัครเรียนชั้นมัธยมศึกษาปีที่ 4</h1>
-            <p data-aos="zoom-in-up" data-aos-delay="200">ประเภทนักเรียนชั้นมัธยมศึกษาปีที่ 3 เดิม โรงเรียนภูเขียว</p>
-            <p data-aos="zoom-in-up" data-aos-delay="225">ม.4/3, 4/4, 4/5-7, 4/9, 4/10, 4/11, 4/12</p>
-            <p data-aos="zoom-in-up" data-aos-delay="250"><?= $_ENV['ACADEMIC_PERIOD'] ?></p>
-            <div data-aos="fade-up" data-aos-duration="1000">
-                <div>
-                    <a id="btn-regis" class="btn btn-primary animated-button" role="button" href="./auth.php">
-                        <i class="far fa-edit"></i>&nbsp;สมัครเลย
-                    </a>
-                    <a id="btn-students" class="btn btn-warning animated-button" role="button" href="./students.php">
-                        <i class="bi bi-person-badge"></i>&nbsp;รายชื่อผู้สมัคร
-                    </a>
-                </div>
-                <div>
-                    <a id="btn-statistics" class="btn btn-danger animated-button" role="button" href="./statistics.php">
-                        <i class="bi bi-bar-chart-steps"></i>&nbsp;สถิติการสมัครเรียน
-                    </a>
-                    <?php if ($regulation_url !== '') : ?>
-                        <a id="btn-regulations" class="btn btn-info animated-button" role="button" href="<?= htmlspecialchars($regulation_url) ?>" target="_blank" rel="noopener">
-                            <i class="fas fa-book"></i>&nbsp;อ่านระเบียบการ
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+        </section>
+
+        <section class="block link-row">
+            <a class="btn btn-outline-navy" href="./students.php"><i class="bi bi-people" aria-hidden="true"></i> รายชื่อผู้สมัคร</a>
+            <a class="btn btn-outline-navy" href="./statistics.php"><i class="bi bi-bar-chart" aria-hidden="true"></i> สถิติการสมัคร</a>
+            <?php if ($regulationUrl !== '') : ?>
+                <a class="btn btn-outline-navy" href="<?= h($regulationUrl) ?>" target="_blank" rel="noopener"><i class="bi bi-book" aria-hidden="true"></i> ระเบียบการ</a>
+            <?php endif; ?>
+        </section>
+    </main>
+    <?php require 'helper/source/footer.php'; ?>
+    <?php require 'helper/source/scripts.php'; ?>
+    <?php if ($phase === 'notyet') : ?>
     <script>
-        AOS.init();
+        // นับถอยหลังถึงเวลาเปิด ใช้เวลาเซิร์ฟเวอร์เป็นฐาน ครบเวลาแล้วโหลดหน้าใหม่
+        (function () {
+            const box = document.getElementById('countdown');
+            const text = document.getElementById('countdownText');
+            const start = Number(box.dataset.start) * 1000;
+            const offset = Number(box.dataset.now) * 1000 - Date.now();
+            function tick() {
+                const left = start - (Date.now() + offset);
+                if (left <= 0) { location.reload(); return; }
+                const s = Math.floor(left / 1000);
+                const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+                text.textContent = `อีก ${d} วัน ${h} ชั่วโมง ${m} นาที ${s % 60} วินาที`;
+            }
+            tick();
+            setInterval(tick, 1000);
+        })();
     </script>
+    <?php endif; ?>
 </body>
 </html>

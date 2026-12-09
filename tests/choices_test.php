@@ -112,7 +112,7 @@ $profile = (function () use ($conn, $short): string {
     include __DIR__ . '/../components/profileInfo.php';
     return ob_get_clean();
 })();
-check('student pages cut grades', str_contains($profile, '5 เทอม 2.74') && str_contains($profile, 'คณิต 2.99') && str_contains($profile, 'วิทย์ 3.16'));
+check('student pages cut grades', str_contains($profile, '>2.74<') && str_contains($profile, '>2.99<') && str_contains($profile, '>3.16<'));
 // หน้าคณะกรรมการ: รันในโปรเซสแยกโดยสร้าง session เจ้าหน้าที่ไว้ก่อน
 $committee = function (string $export): string {
     $code = 'chdir($argv[1]); session_start(); $_SESSION["staff"] = time(); session_write_close();'

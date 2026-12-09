@@ -5,6 +5,7 @@ require './config/db.php';
 require './functions/Html.php';
 require './functions/Plan.php';
 require './functions/StaffLogin.php';
+require './functions/View.php';
 
 $passwordHash = $_ENV['STAFF_PASSWORD_HASH'] ?? '';
 if ($passwordHash === '') {
@@ -133,46 +134,93 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
     }
     exit();
 }
+
+$noindex = true;
+$pageTitle = 'คณะกรรมการ';
+if ($signedIn) {
+    $countFail = count(array_filter($students, fn($s) => (int)$s['GPA_Fail'] === 1));
+    $countUnassigned = count(array_filter($students, fn($s) => $s['assigned_plan'] === null || $s['assigned_plan'] === ''));
+    $firstCounts = array_count_values(array_column($students, 'plan'));
+}
 ?>
 <!DOCTYPE html>
 <html lang="th">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex">
-    <title>คณะกรรมการ | โรงเรียนภูเขียว</title>
-    <?php require 'helper/source/icon.php'; ?>
-    <link rel="stylesheet" href="helper/bootstrap/css/bootstrap.min.css">
+    <?php require 'helper/source/head.php'; ?>
 </head>
 
-<body class="bg-light">
-    <main class="container-fluid py-3">
+<body>
+    <?php require 'helper/source/header.php'; ?>
+    <main class="page page-wide">
         <?php if (!$signedIn) : ?>
-            <form method="post" class="card card-body mx-auto" style="max-width: 360px;">
-                <h5>สำหรับคณะกรรมการ</h5>
+            <form method="post" class="card-x staff-login">
+                <h1 class="page-title">สำหรับคณะกรรมการ</h1>
                 <?php if ($error !== null) : ?>
-                    <div class="alert alert-danger"><?= h($error) ?></div>
+                    <div class="notice notice-err" role="alert">
+                        <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+                        <div><?= h($error) ?></div>
+                    </div>
                 <?php endif; ?>
                 <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
                 <input type="hidden" name="action" value="login">
-                <input class="form-control mb-3" type="password" name="password" placeholder="รหัสผ่าน" autocomplete="current-password" required autofocus>
-                <button class="btn btn-primary" type="submit">เข้าสู่ระบบ</button>
+                <label class="field-label" for="password">รหัสผ่าน</label>
+                <input class="form-control" id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+                <button class="btn btn-primary w-100 mt-3" type="submit">เข้าสู่ระบบ</button>
             </form>
         <?php else : ?>
-            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-                <h4 class="me-auto mb-0">ผู้สมัคร <?= count($students) ?> คน</h4>
-                <input class="form-control" style="max-width: 260px;" type="search" id="filter" placeholder="ค้นหาชื่อ รหัส ห้อง หรือแผน">
-                <a class="btn btn-success" href="?export=csv">ดาวน์โหลด CSV</a>
-                <form method="post">
-                    <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
-                    <input type="hidden" name="action" value="logout">
-                    <button class="btn btn-outline-secondary" type="submit">ออกจากระบบ</button>
-                </form>
+            <div class="committee-head">
+                <h1 class="page-title">คณะกรรมการ <span class="page-sub">· ผู้สมัคร <?= count($students) ?> คน</span></h1>
+                <div class="committee-actions">
+                    <a class="btn btn-primary" href="?export=csv"><i class="bi bi-download" aria-hidden="true"></i> ดาวน์โหลด CSV</a>
+                    <form method="post">
+                        <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+                        <input type="hidden" name="action" value="logout">
+                        <button class="btn btn-outline-primary" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> ออกจากระบบ</button>
+                    </form>
+                </div>
             </div>
-            <div class="table-responsive">
-                <table class="table table-sm table-bordered table-hover bg-white align-middle">
-                    <thead class="table-light">
+
+            <div class="sum-grid">
+                <div class="card-x sum-card"><span class="sum-num" id="sumAll"><?= count($students) ?></span><span class="sum-label">ผู้สมัครทั้งหมด</span></div>
+                <div class="card-x sum-card"><span class="sum-num" id="sumFail"><?= $countFail ?></span><span class="sum-label">ติด 0 ร มส มผ</span></div>
+                <div class="card-x sum-card"><span class="sum-num" id="sumUnassigned"><?= $countUnassigned ?></span><span class="sum-label">ยังไม่ได้จัดแผน</span></div>
+            </div>
+            <div class="card-x first-card">
+                <h2>เลือกเป็นอันดับ 1 ของแต่ละแผน</h2>
+                <ul class="first-list">
+                    <?php foreach ($plans as $code => $plan) : ?>
+                        <li style="<?= h(planStyle($code)) ?>"><?= roomChip($code, $plan['name']) ?> <span><?= planNameHtml(planShortName($plan['name'])) ?></span> <strong><?= (int)($firstCounts[$code] ?? 0) ?></strong></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+
+            <div class="filter-bar filter-bar-wide">
+                <div class="filter-field">
+                    <label for="filter">ค้นหา</label>
+                    <input class="form-control" type="search" id="filter" placeholder="ค้นหาชื่อ รหัส ห้อง หรือแผน">
+                </div>
+                <div class="filter-field">
+                    <label for="planFilter">แผน (ทุกอันดับ)</label>
+                    <select class="form-select" id="planFilter">
+                        <option value="">ทุกแผน</option>
+                        <?php foreach ($plans as $code => $plan) : ?>
+                            <option value="<?= h($code) ?>"><?= h($plan['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+            <div class="chip-filters" role="group" aria-label="ตัวกรองด่วน">
+                <button type="button" class="filter-chip is-active" data-quick="all" aria-pressed="true">ทั้งหมด <span class="count"></span></button>
+                <button type="button" class="filter-chip" data-quick="unassigned" aria-pressed="false">ยังไม่ได้จัด <span class="count"></span></button>
+                <button type="button" class="filter-chip" data-quick="fail" aria-pressed="false">ติด 0 ร มส มผ <span class="count"></span></button>
+                <button type="button" class="filter-chip" data-quick="unmet" aria-pressed="false">อันดับ 1 ไม่ตรงเกณฑ์ <span class="count"></span></button>
+            </div>
+            <p class="filter-result" id="filterResult" role="status"></p>
+
+            <div class="card-x table-card table-responsive">
+                <table class="table-committee">
+                    <thead>
                         <tr>
                             <th>รหัส</th>
                             <th>ชื่อ - สกุล</th>
@@ -187,13 +235,20 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
                             <?php for ($rank = 1; $rank <= MAX_CHOICES; $rank++) : ?>
                                 <th>อันดับ <?= $rank ?></th>
                             <?php endfor; ?>
-                            <th style="min-width: 260px;">ผลการจัดแผน</th>
+                            <th class="col-assign">ผลการจัดแผน</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($students as $s) : ?>
-                            <?php $choices = studentChoices($s); ?>
-                            <tr>
+                            <?php
+                            $choices = studentChoices($s);
+                            $firstPlan = $plans[$choices[0] ?? ''] ?? null;
+                            $firstUnmet = $firstPlan !== null && !meetsPlan($s, $firstPlan);
+                            $failed = (int)$s['GPA_Fail'] === 1;
+                            ?>
+                            <tr class="<?= $failed ? 'row-fail' : '' ?>" data-plans="<?= h(implode(' ', $choices)) ?>"
+                                data-fail="<?= $failed ? 1 : 0 ?>" data-unmet="<?= $firstUnmet ? 1 : 0 ?>"
+                                data-unassigned="<?= $s['assigned_plan'] === null || $s['assigned_plan'] === '' ? 1 : 0 ?>">
                                 <td><?= h($s['student_id']) ?></td>
                                 <td class="text-nowrap"><?= h($s['name']) ?></td>
                                 <td><?= h($s['room']) ?></td>
@@ -202,26 +257,26 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
                                 <td><?= formatGpa($s['GPA_MAT']) ?></td>
                                 <td><?= formatGpa($s['GPA_SCI']) ?></td>
                                 <td><?= formatGpa($s['GPA_ENG']) ?></td>
-                                <td><?= (int)$s['GPA_Fail'] === 0 ? 'ไม่มี' : '<span class="text-danger">มี</span>' ?></td>
-                                <td><?= (int)$s['behavior_pass'] === 1 ? 'ผ่าน' : '<span class="text-danger">ไม่ผ่าน</span>' ?></td>
+                                <td><?= $failed ? '<span class="chip chip-err"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> มี</span>' : 'ไม่มี' ?></td>
+                                <td><?= (int)$s['behavior_pass'] === 1 ? 'ผ่าน' : '<span class="chip chip-err"><i class="bi bi-x-lg" aria-hidden="true"></i> ไม่ผ่าน</span>' ?></td>
                                 <?php for ($i = 0; $i < MAX_CHOICES; $i++) : ?>
                                     <?php $plan = $plans[$choices[$i] ?? ''] ?? null; ?>
-                                    <td>
+                                    <td class="rank-cell" <?= $plan !== null ? 'style="' . h(planStyle($plan['code'])) . '"' : '' ?>>
                                         <?php if ($plan !== null) : ?>
-                                            <span class="<?= meetsPlan($s, $plan) ? 'text-success' : 'text-danger' ?>"
-                                                title="<?= meetsPlan($s, $plan) ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์' ?>"><?= meetsPlan($s, $plan) ? '✓' : '✗' ?></span>
-                                            <?= h($plan['name']) ?>
+                                            <?php $ok = meetsPlan($s, $plan); ?>
+                                            <span class="chip <?= $ok ? 'chip-ok' : 'chip-err' ?>" title="<?= $ok ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์' ?>"><i class="bi <?= $ok ? 'bi-check-lg' : 'bi-x-lg' ?>" aria-hidden="true"></i><span class="visually-hidden"><?= $ok ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์' ?></span></span>
+                                            <span class="rank-plan"><?= planNameHtml($plan['name']) ?></span>
                                         <?php endif; ?>
                                     </td>
                                 <?php endfor; ?>
-                                <td>
-                                    <select class="form-select form-select-sm assign" data-id="<?= (int)$s['id'] ?>" aria-label="ผลการจัดแผนของ <?= h($s['name']) ?>">
+                                <td class="col-assign">
+                                    <select class="form-select assign" data-id="<?= (int)$s['id'] ?>" aria-label="ผลการจัดแผนของ <?= h($s['name']) ?>">
                                         <option value="">ยังไม่ได้จัด</option>
                                         <?php foreach ($plans as $code => $plan) : ?>
                                             <option value="<?= h($code) ?>" <?= $s['assigned_plan'] === $code ? 'selected' : '' ?>><?= h($plan['name']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
-                                    <small class="save-state"></small>
+                                    <small class="save-state" role="status"></small>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -230,6 +285,52 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
             </div>
             <script>
                 const csrf = <?= json_encode(csrfToken()) ?>;
+                const rows = [...document.querySelectorAll('.table-committee tbody tr')];
+                const totalRows = rows.length;
+                let quick = 'all';
+
+                const quickMatch = {
+                    all: () => true,
+                    unassigned: row => row.dataset.unassigned === '1',
+                    fail: row => row.dataset.fail === '1',
+                    unmet: row => row.dataset.unmet === '1',
+                };
+
+                // ทุกตัวเลขนับจากแถวที่โหลดมาแล้ว ไม่ query เพิ่ม
+                function updateCounts() {
+                    const count = test => rows.filter(test).length;
+                    document.getElementById('sumUnassigned').textContent = count(quickMatch.unassigned);
+                    document.querySelectorAll('.filter-chip').forEach(chip => {
+                        chip.querySelector('.count').textContent = `(${count(quickMatch[chip.dataset.quick])})`;
+                    });
+                }
+
+                function applyFilters() {
+                    const term = document.getElementById('filter').value.trim().toLowerCase();
+                    const plan = document.getElementById('planFilter').value;
+                    let shown = 0;
+                    rows.forEach(row => {
+                        // ไม่ค้นในรายการตัวเลือก เพราะทุกแถวมีชื่อแผนครบ
+                        const text = [...row.cells].slice(0, -1).map(cell => cell.textContent).join(' ').toLowerCase();
+                        const visible = text.includes(term)
+                            && (plan === '' || row.dataset.plans.split(' ').includes(plan))
+                            && quickMatch[quick](row);
+                        row.hidden = !visible;
+                        if (visible) shown++;
+                    });
+                    document.getElementById('filterResult').textContent = `แสดง ${shown} จาก ${totalRows} คน`;
+                }
+
+                document.getElementById('filter').addEventListener('input', applyFilters);
+                document.getElementById('planFilter').addEventListener('change', applyFilters);
+                document.querySelectorAll('.filter-chip').forEach(chip => chip.addEventListener('click', () => {
+                    quick = chip.dataset.quick;
+                    document.querySelectorAll('.filter-chip').forEach(other => {
+                        other.classList.toggle('is-active', other === chip);
+                        other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
+                    });
+                    applyFilters();
+                }));
 
                 // บันทึกทีละคนทันทีที่เลือก
                 document.querySelectorAll('.assign').forEach(select => {
@@ -246,28 +347,26 @@ if ($signedIn && ($_GET['export'] ?? '') === 'csv') {
                             });
                             if (!response.ok || await response.text() !== 'ok') throw new Error();
                             saved = select.value;
-                            state.className = 'save-state text-success';
-                            state.textContent = 'บันทึกแล้ว';
+                            state.className = 'save-state is-saved';
+                            state.innerHTML = '<i class="bi bi-check-lg" aria-hidden="true"></i> บันทึกแล้ว';
+                            select.closest('tr').dataset.unassigned = saved === '' ? '1' : '0';
+                            updateCounts();
                         } catch {
                             select.value = saved;
-                            state.className = 'save-state text-danger';
-                            state.textContent = 'บันทึกไม่สำเร็จ กรุณาโหลดหน้าใหม่';
+                            state.className = 'save-state is-failed';
+                            state.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i> บันทึกไม่สำเร็จ กรุณาโหลดหน้าใหม่';
                         }
                         select.disabled = false;
                     });
                 });
 
-                document.getElementById('filter').addEventListener('input', event => {
-                    const term = event.target.value.trim().toLowerCase();
-                    document.querySelectorAll('tbody tr').forEach(row => {
-                        // ไม่ค้นในรายการตัวเลือก เพราะทุกแถวมีชื่อแผนครบ
-                        const text = [...row.cells].slice(0, -1).map(cell => cell.textContent).join(' ').toLowerCase();
-                        row.hidden = !text.includes(term);
-                    });
-                });
+                updateCounts();
+                applyFilters();
             </script>
         <?php endif; ?>
     </main>
+    <?php require 'helper/source/footer.php'; ?>
+    <?php require 'helper/source/scripts.php'; ?>
 </body>
 
 </html>
