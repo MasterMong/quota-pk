@@ -9,14 +9,6 @@
                 </div>
             </div>
             <div>
-                <h2 class="foot-title">ทีมพัฒนา</h2>
-                <ul class="foot-list">
-                    <li>นายภาคภูมิ ทีดินดำ ม.4/1 · Frontend/Backend UI/UX</li>
-                    <li>นางสาวแทมมารีน ตาปราบ ม.4/1 · Frontend/Backend QA</li>
-                    <li>นายมงคล ชนะดี - ที่ปรึกษา</li>
-                </ul>
-            </div>
-            <div>
                 <h2 class="foot-title">ลิงก์ที่เกี่ยวข้อง</h2>
                 <ul class="foot-list">
                     <li><a href="https://phukhieo.ac.th/">เว็บไซต์โรงเรียนภูเขียว</a></li>
@@ -25,6 +17,6 @@
                 </ul>
             </div>
         </div>
-        <p class="foot-copy">© 2024 PHUKHIEO SCHOOL</p>
+        <p class="foot-copy">© <?= date('Y') ?> PHUKHIEO SCHOOL</p>
     </div>
 </footer>

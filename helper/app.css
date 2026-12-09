@@ -327,7 +327,7 @@ button.plan-pick:disabled { cursor: not-allowed; }
     .grade-grid { grid-template-columns: repeat(4, 1fr); }
 }
 @media (min-width: 768px) {
-    .foot-grid { grid-template-columns: 1.4fr 1.4fr 1.2fr; }
+    .foot-grid { grid-template-columns: 1.4fr 1fr; }
     .site-header .navbar-nav { flex-direction: row; gap: .25rem; }
     .plan-list { grid-template-columns: 1fr 1fr; }
     .plan-rows { grid-template-columns: 1fr 1fr; }
