@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../config/db.php';
 require __DIR__ . '/../functions/Auth.php';
+require __DIR__ . '/../functions/Plan.php';
 
 if (!str_ends_with($_ENV['DB_NAME'], '_test')) {
     fwrite(STDERR, "DB_NAME must end with _test\n");
@@ -94,7 +95,7 @@ $conn->exec('DELETE FROM students');
 check('output names the database', str_contains($out, 'database: ' . $_ENV['DB_NAME'] . "\n"));
 check('dry run succeeds', $code === 0 && str_contains($out, 'students ready to insert: 20') && str_contains($out, 'DRY RUN'));
 check('dry run writes nothing', (int)$conn->query('SELECT COUNT(*) FROM students')->fetchColumn() === 0);
-check('clean data has no warnings', !str_contains($out, 'WARNING'));
+check('clean data has no warnings, nobody zero-filled', !str_contains($out, 'WARNING') && str_contains($out, "zero-filled students: 0\n") && str_contains($out, "consistency skipped: 0\n"));
 check('counts: per room, science, arts', str_contains($out, 'per room: ม.3/1=6, ม.3/2=7, ม.3/3=7') && str_contains($out, 'meets science criteria: 13') && str_contains($out, 'meets arts criteria: 18'));
 [$code, $first] = import($identity, $grades, '--commit');
 check('commit inserts 20', $code === 0 && str_contains($first, 'inserted: 20') && (int)$conn->query('SELECT COUNT(*) FROM students')->fetchColumn() === 20);
@@ -131,12 +132,10 @@ $cases = [
     'grades without identity' => [function (&$i, &$g) { array_pop($i); }, 'student 90020: has grades but is not in identity'],
     'gpa above 4' => [$set('grades', 'gpa', '4.5'), 'sheet row 7 (student 90005), column E gpa: invalid value'],
     'gpa not a number' => [$set('grades', 'engpa', 'abc'), 'column AM engpa: invalid value'],
-    '#N/A' => [$set('grades', 'mgpa', '#N/A'), 'column O mgpa: sheet error'],
-    '#VALUE!' => [$set('grades', 'scgpa', '#VALUE!'), 'column AE scgpa: sheet error'],
-    '#REF!' => [$set('grades', 'gpa', '#REF!'), 'column E gpa: sheet error'],
-    '#DIV/0!' => [$set('grades', 'engpa', '#DIV/0!'), 'column AM engpa: sheet error'],
-    'blank grade' => [$set('grades', 'scgpa', ''), 'column AE scgpa: blank'],
+    'gpa negative' => [$set('grades', 'mgpa', '-1'), 'column O mgpa: invalid value'],
+    'text in the science grade' => [$set('grades', 'scgpa', 'ติด ร'), 'column AE scgpa: invalid value'],
     'behavior 2' => [$set('grades', 'behavior', '2'), 'column F behavior: invalid value'],
+    '#N/A in no_fail' => [$set('grades', 'no_fail', '#N/A'), 'column G no_fail: sheet error'],
     'blank no_fail' => [$set('grades', 'no_fail', ''), 'column G no_fail: blank'],
     'blank seat in sheet' => [$set('grades', 'seat_no', ''), 'column D seat_no: blank'],
     'blank room in sheet' => [$set('grades', 'room', ''), 'column C room: blank'],
@@ -192,7 +191,7 @@ $g[1]['sci_result'] = '#N/A';
 $g[2]['art_result'] = '';
 $g[3]['room'] = 'ม.3/' . $g[3]['room'];
 [$code, $out] = import($i, $g, '--dry-run');
-check('seat mismatch and blank result columns only warn', $code === 0 && str_contains($out, 'column D seat_no: differs') && str_contains($out, 'column AR sci_result') && str_contains($out, 'column AT art_result') && str_contains($out, 'warnings above: 3'));
+check('seat mismatch and blank result columns only warn', $code === 0 && str_contains($out, 'column D seat_no: differs') && str_contains($out, 'column AR sci_result') && str_contains($out, 'column AT art_result') && str_contains($out, 'warnings above: 3') && str_contains($out, "consistency skipped: 2\n"));
 
 // 5. ผลเทียบกับชีตไม่ตรง
 [$i, $g] = fakeData();
@@ -200,6 +199,31 @@ $g[0]['sci_result'] = 'ไม่ผ่าน';
 $g[6]['art_result'] = 'ผ่าน';
 [$code, $out] = import($i, $g, '--dry-run');
 check('planted mismatches are reported by student_id', $code === 0 && str_contains($out, 'science (AR): 1 -> 90001') && str_contains($out, 'arts (AT): 1 -> 90007'));
+
+// ผลการเรียนตกค้าง: ช่องว่างหรือ error ของชีตใน E, O, AE, AM, F นับเป็น 0 (ผู้ใช้ตัดสิน 9 ธ.ค.)
+[$i, $g] = fakeData();
+$g[4]['gpa'] = '#N/A';       // นักเรียน 90005 แถวชีต 7
+$g[4]['scgpa'] = '#VALUE!';
+$g[4]['mgpa'] = '';
+$g[4]['behavior'] = '#REF!';
+$g[8]['behavior'] = '';      // 90009 แถวชีต 11: พฤติกรรมอย่างเดียว
+$g[12]['engpa'] = '#DIV/0!'; // 90013 แถวชีต 15
+[$code, $out] = import($i, $g, '--dry-run');
+check('zero-fill: dry run passes, listed by sheet row and column letters only', $code === 0 && str_contains($out, "zero-filled students: 3\n")
+    && str_contains($out, "row 7: E, F, O, AE\n") && str_contains($out, "row 11: F\n") && str_contains($out, "row 15: AM\n") && !str_contains($out, 'ERROR'));
+[$code, $out] = import($i, $g, '--commit');
+check('zero-fill: commit inserts all 20', $code === 0 && str_contains($out, 'inserted: 20') && (int)$conn->query('SELECT COUNT(*) FROM students')->fetchColumn() === 20);
+$zero = Auth($conn, '90005', fakeCid(5));
+check('zero-fill: grades stored as 0, behavior 0, GPA_Fail 1 (although no_fail says clear)', $zero && (float)$zero['GPAX'] === 0.0 && (float)$zero['GPA_MAT'] === 0.0
+    && (float)$zero['GPA_SCI'] === 0.0 && (float)$zero['GPA_ENG'] === 1.83 && (int)$zero['behavior_pass'] === 0 && (int)$zero['GPA_Fail'] === 1);
+$onlyBehavior = Auth($conn, '90009', fakeCid(9));
+check('zero-fill: behavior only keeps GPA_Fail from no_fail', $onlyBehavior && (int)$onlyBehavior['behavior_pass'] === 0 && (int)$onlyBehavior['GPA_Fail'] === 0 && (float)$onlyBehavior['GPAX'] > 0);
+$engOnly = Auth($conn, '90013', fakeCid(13));
+check('zero-fill: AM zero makes GPA_Fail 1', $engOnly && (float)$engOnly['GPA_ENG'] === 0.0 && (int)$engOnly['GPA_Fail'] === 1 && (float)$engOnly['GPAX'] > 0);
+check('zero-fill: others untouched', (int)$conn->query("SELECT COUNT(*) FROM students WHERE GPAX = 0 OR behavior_pass = 0 OR GPA_ENG = 0")->fetchColumn() === 4);
+check('zero-fill: the student can apply with 3 plans', $zero && submitChoices($conn, (int)$zero['id'], ['scimath', 'cpall', 'chinese'], []) === null
+    && studentChoices(getStudent($conn, (int)$zero['id'])) === ['scimath', 'cpall', 'chinese']);
+$conn->exec("UPDATE students SET plan = '', plan2 = '', plan3 = ''");
 
 // 4. รันซ้ำก่อนมีคนสมัคร
 [$code, $second] = import($identity, $grades, '--commit');

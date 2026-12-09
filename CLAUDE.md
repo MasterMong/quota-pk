@@ -168,7 +168,7 @@ Back it up, then run `migrations/2570_three_plan_choices.sql` (safe to run again
 Load `quota.sql` without its `CREATE DATABASE` and `USE` lines, then the migration.
 
 ## Importing students
-`tools/import_students.php` (command line only) reads one stdin stream (`#GRADES` + grades CSV, then `#IDENTITY` + identity CSV): `--dry-run`, then `--commit`. It replaces all student rows and refuses once anyone has applied. Its output must never show national IDs, names or grades.
+`tools/import_students.php` (command line only) reads one stdin stream (`#GRADES` + grades CSV, then `#IDENTITY` + identity CSV): `--dry-run`, then `--commit`. It replaces all student rows and refuses once anyone has applied. Its output must never show national IDs, names or grades. A blank or `#` error cell in the grade columns E, O, AE, AM or the behaviour column F is stored as 0 (students with outstanding results; GPA_Fail = 1 if a grade cell was filled) and listed as `zero-filled students: N` with sheet row and column letters.
 
 Show grades on screen and in exports with `formatGpa` (2 decimals, cut, never rounded).
 

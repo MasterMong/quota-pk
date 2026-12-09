@@ -25,6 +25,8 @@ const IDENTITY_HEADER = ['student_id', 'citizen_id', 'prefix', 'first_name', 'la
 // ชื่อคอลัมน์ใน CSV => คอลัมน์ในชีตของโรงเรียน
 const GRADE_COLUMNS = ['student_id' => 'A', 'room' => 'C', 'seat_no' => 'D', 'gpa' => 'E', 'behavior' => 'F', 'no_fail' => 'G',
     'mgpa' => 'O', 'scgpa' => 'AE', 'engpa' => 'AM', 'sci_result' => 'AR', 'art_result' => 'AT'];
+// ช่องเกรดว่างหรือเป็น error ของชีต (นักเรียนมีผลการเรียนตกค้าง) นับเป็น 0 ตามที่ผู้ใช้ตัดสิน
+const ZERO_FILL = ['gpa', 'behavior', 'mgpa', 'scgpa', 'engpa'];
 const RESULT_PLANS = ['sci_result' => ['p10sci', 'comai', 'scimath'], 'art_result' => ['artmath', 'chinese', 'career', 'cpall']];
 
 // แยก stdin เป็นสองส่วน คืนค่า ['#GRADES' => ระเบียน CSV, '#IDENTITY' => ระเบียน CSV] หรือ null ถ้าเครื่องหมายขาด ซ้ำ หรือสลับ
@@ -152,11 +154,17 @@ foreach (readCsv($sections['#IDENTITY'], IDENTITY_HEADER, 'identity', $errors) a
 
 // ตรวจผลการเรียนจากชีต (ชีตมีหัวตาราง 2 แถว แถวข้อมูลที่ 1 จึงเป็นแถวที่ 3)
 $grades = [];
+$zeroFilled = [];
 foreach (readCsv($sections['#GRADES'], array_keys(GRADE_COLUMNS), 'grades', $errors) as $n => $row) {
     $id = $row['student_id'];
     $at = 'grades sheet row ' . ($n + 2) . (isStudentId($id) ? " (student $id)" : '');
+    $zeroCells = [];
     foreach (GRADE_COLUMNS as $name => $letter) {
         $value = $row[$name];
+        if (in_array($name, ZERO_FILL, true) && isBlankOrSheetError($value)) {
+            $row[$name] = $value = '0';
+            $zeroCells[] = $letter;
+        }
         if (isset(RESULT_PLANS[$name])) {
             if (isBlankOrSheetError($value)) {
                 $warnings[] = "$at, column $letter $name: blank or sheet error, not compared";
@@ -176,11 +184,14 @@ foreach (readCsv($sections['#GRADES'], array_keys(GRADE_COLUMNS), 'grades', $err
             $errors[] = "$at, column $letter $name: $problem";
         }
     }
+    if ($zeroCells) {
+        $zeroFilled[$n + 2] = $zeroCells;
+    }
     if (isStudentId($id)) {
         if (isset($grades[$id])) {
             $errors[] = "$at: duplicate student_id";
         }
-        $grades[$id] = $row + ['at' => $at];
+        $grades[$id] = $row + ['at' => $at, 'zero' => $zeroCells];
     }
 }
 
@@ -205,6 +216,10 @@ foreach (array_intersect_key($grades, $identity) as $id => $grade) {
 
 foreach ($warnings as $warning) {
     echo "WARNING $warning\n";
+}
+echo 'zero-filled students: ' . count($zeroFilled) . "\n";
+foreach ($zeroFilled as $sheetRow => $letters) {
+    echo "row $sheetRow: " . implode(', ', $letters) . "\n";
 }
 if ($errors) {
     foreach ($errors as $error) {
@@ -232,6 +247,7 @@ $students = [];
 $rooms = [];
 $meets = ['sci_result' => 0, 'art_result' => 0];
 $mismatches = ['sci_result' => [], 'art_result' => []];
+$skipped = [];
 foreach ($identity as $id => $who) {
     $grade = $grades[$id];
     $student = [
@@ -244,7 +260,8 @@ foreach ($identity as $id => $who) {
         'GPA_MAT' => $grade['mgpa'],
         'GPA_SCI' => $grade['scgpa'],
         'GPA_ENG' => $grade['engpa'],
-        'GPA_Fail' => 1 - (int)(float)$grade['no_fail'],
+        // ช่องเกรดใดเป็น 0 เพราะไม่มีผล (ไม่นับพฤติกรรม) ถือว่ามีผลการเรียนตกค้าง
+        'GPA_Fail' => array_diff($grade['zero'], ['F']) ? 1 : 1 - (int)(float)$grade['no_fail'],
         'behavior_pass' => (int)(float)$grade['behavior'],
     ];
     $students[] = $student;
@@ -261,6 +278,9 @@ foreach ($identity as $id => $who) {
             $passes = $passes && meetsPlan($stored, $plans[$code]);
         }
         $meets[$column] += $passes ? 1 : 0;
+        if (isBlankOrSheetError($grade[$column])) {
+            $skipped[$id] = true;
+        }
         if (!isBlankOrSheetError($grade[$column]) && $passes !== ($grade[$column] === 'ผ่าน')) {
             $mismatches[$column][] = $id;
         }
@@ -295,6 +315,7 @@ foreach (['sci_result' => 'science (AR)', 'art_result' => 'arts (AT)'] as $colum
     $count = count($mismatches[$column]);
     echo ($count ? 'WARNING ' : '') . "differs from the sheet, $label: $count" . ($count ? ' -> ' . implode(' ', $mismatches[$column]) : '') . "\n";
 }
+echo 'consistency skipped: ' . count($skipped) . "\n";
 echo 'warnings above: ' . count($warnings) . "\n";
 echo $commit ? "DONE: committed\n" : "DRY RUN: nothing written\n";
 $finished = true;
