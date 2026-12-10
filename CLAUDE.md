@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Thai-language student registration system for Phukhieo School's quota admission program. Students authenticate using their student ID and national ID (CID), then rank up to 3 study plans. Criteria (GPA, behavior, failed grades) are shown for information only; a committee screens applicants later and records the assigned plan.
+This is a Thai-language student registration system for Phukhieo School's quota admission program. Students authenticate using their student ID and national ID (CID), then rank up to 3 study plans. Criteria (GPA, behavior, failed grades) decide which plans a student may apply to (enforced in `submitChoices()`); a committee records the assigned plan later.
 
 ## Development Commands
 
@@ -77,7 +77,7 @@ php -S 127.0.0.1:8000
 **Plan.php**:
 - `MAX_CHOICES` - 3
 - `getPlans($conn)` - Active plans with `num_first` and `num_all`
-- `planCriteria($student, $plan)` / `meetsPlan($student, $plan)` - Information only, never blocks applying
+- `planCriteria($student, $plan)` / `meetsPlan($student, $plan)` - Decide who may apply; `submitChoices()` rejects a plan the student does not meet
 - `studentChoices($student)` - Chosen plan codes in rank order
 - `submitChoices($conn, $studentId, $codes, $answers)` - Validates and saves once; returns an error message or null
 - `getPlanQuestions`, `getStudentQuestionAnswers`
@@ -141,7 +141,7 @@ FORM_NR011_URL=
 
 ### Selection Rules
 - 1-3 different active plans, ranked; any group may be mixed
-- Criteria do not block applying; the committee decides later
+- Criteria decide who may apply: only plans the student meets can be chosen (enforced in `submitChoices()`)
 - Registration window (`system_settings`) is checked on the server as well as in the page
 - One submission only; changes require form นร.01.1 at the school office
 

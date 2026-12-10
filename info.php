@@ -43,7 +43,7 @@ $pageTitle = 'ผลการสมัคร';
 
         <h1 class="page-title">แผนการเรียนที่สมัคร</h1>
         <p class="result-status"><i class="bi bi-hourglass-split" aria-hidden="true"></i> ผลการคัดเลือก: <strong>รอประกาศ</strong></p>
-        <p>คณะกรรมการจะคัดกรองตามคุณสมบัติและเกณฑ์ภายหลังว่านักเรียนได้เรียนแผนใด</p>
+        <p>โรงเรียนจะประกาศผลการคัดเลือกภายหลังว่านักเรียนได้เรียนแผนใด</p>
 
         <?php foreach ($choices as $index => $code) : ?>
             <?php

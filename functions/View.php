@@ -107,7 +107,7 @@ function statusChip(bool $ok, string $text): string {
 
 function planMatchChip(array $rules): string {
     $unmet = unmetCount($rules);
-    return $unmet === 0 ? statusChip(true, 'ผ่านเงื่อนไข') : statusChip(false, "ไม่ตรงเกณฑ์ $unmet ข้อ");
+    return $unmet === 0 ? statusChip(true, 'ผ่านเงื่อนไข') : statusChip(false, 'ไม่ผ่านเงื่อนไข');
 }
 
 function roomChip(string $code, string $name): string {
