@@ -63,18 +63,19 @@ $required = (int)$conn->lastInsertId();
 check('missing required answer rejected', submitChoices($conn, $id, ['cpall'], []) !== null);
 check('nothing saved after rejections', studentChoices(readStudent($conn, $id)) === []);
 
-// นักเรียนที่ไม่ผ่านเกณฑ์ยังสมัครได้ และลำดับต้องคงเดิม
-check('ineligible student can apply', submitChoices($conn, $id, ['scimath', 'cpall', 'chinese'], [$required => '1', 999999 => '1']) === null);
-check('order kept', studentChoices(readStudent($conn, $id)) === ['scimath', 'cpall', 'chinese']);
+// เลือกแผนที่ผ่านเกณฑ์ได้ และลำดับต้องคงเดิม
+check('student applies to plans it meets', submitChoices($conn, $id, ['artmath', 'cpall', 'chinese'], [$required => '1', 999999 => '1']) === null);
+check('order kept', studentChoices(readStudent($conn, $id)) === ['artmath', 'cpall', 'chinese']);
 $count = $conn->prepare('SELECT COUNT(*) FROM student_question_answers WHERE student_id = ?');
 $count->execute([$id]);
 check('only answers for chosen plans saved', (int)$count->fetchColumn() === 1);
-check('second submit rejected', submitChoices($conn, $id, ['comai'], []) !== null);
-check('first submit unchanged', studentChoices(readStudent($conn, $id)) === ['scimath', 'cpall', 'chinese']);
+check('second submit rejected', submitChoices($conn, $id, ['career'], []) !== null);
+check('first submit unchanged', studentChoices(readStudent($conn, $id)) === ['artmath', 'cpall', 'chinese']);
 check('one choice is allowed', submitChoices($conn, (int)$edge['id'], ['scimath'], []) === null);
 
 $after = array_column(getPlans($conn), null, 'code');
-check('first-choice count', (int)$after['scimath']['num_first'] - (int)$plans['scimath']['num_first'] === 2);
+check('first-choice count', (int)$after['scimath']['num_first'] - (int)$plans['scimath']['num_first'] === 1
+    && (int)$after['artmath']['num_first'] - (int)$plans['artmath']['num_first'] === 1);
 check('all-choice count', (int)$after['chinese']['num_all'] - (int)$plans['chinese']['num_all'] === 1);
 
 $on = ['registration_enabled' => 1, 'registration_start_date' => '2000-01-01 00:00:00', 'registration_end_date' => '2999-01-01 00:00:00'];
@@ -90,6 +91,26 @@ check('two plans with questions accepted', submitChoices($conn, $two, ['cpall', 
 $saved = $conn->query("SELECT question_id, answer FROM student_question_answers WHERE student_id = $two")->fetchAll(PDO::FETCH_KEY_PAIR);
 check('answers for both plans saved', count($saved) === 2 && (int)$saved[$required] === 1 && (int)$saved[$second] === 0);
 $conn->exec("DELETE FROM plan_questions WHERE id IN ($required, $second)");
+
+// เซิร์ฟเวอร์รับเฉพาะแผนที่ผ่านเกณฑ์
+$denied = 'เลือกได้เฉพาะแผนการเรียนที่ผ่านเงื่อนไข';
+$outstanding = (int)addStudent($conn, ['GPA_Fail' => 1])['id'];
+$refused = array_filter(array_keys($plans), fn($code) => submitChoices($conn, $outstanding, [$code], []) === $denied);
+check('outstanding grade: all 7 plans rejected', count($refused) === 7 && studentChoices(readStudent($conn, $outstanding)) === []);
+$conn->exec("INSERT INTO plan_questions (plan_code, question, `order`, required) VALUES ('artmath', 'TEST mixed', 1, 0)");
+$mixed = (int)$conn->lastInsertId();
+$lowTwo = (int)addStudent($conn, ['GPAX' => 2.74])['id'];
+check('one eligible plus one ineligible rejected', submitChoices($conn, $lowTwo, ['artmath', 'scimath'], [$mixed => '1']) === $denied);
+$row = readStudent($conn, $lowTwo);
+$count->execute([$lowTwo]);
+check('mixed rejection saves no plan and no answer', $row['plan'] === '' && (string)$row['plan2'] === '' && (string)$row['plan3'] === '' && (int)$count->fetchColumn() === 0);
+check('the eligible plan alone then saves', submitChoices($conn, $lowTwo, ['artmath'], [$mixed => '1']) === null);
+$conn->exec("DELETE FROM plan_questions WHERE id = $mixed");
+check('eligible student saves 3 choices', submitChoices($conn, (int)addStudent($conn)['id'], ['p10sci', 'artmath', 'cpall'], []) === null);
+$third = (int)addStudent($conn, ['GPAX' => 2.74])['id'];
+check('ineligible plan at rank 3 rejected', submitChoices($conn, $third, ['artmath', 'cpall', 'scimath'], []) === $denied && studentChoices(readStudent($conn, $third)) === []);
+$behaviour = (int)addStudent($conn, ['behavior_pass' => 0])['id'];
+check('behaviour fail rejected', submitChoices($conn, $behaviour, ['cpall'], []) === $denied);
 
 // ฐานข้อมูลที่ plan เป็น NULL (ยังไม่สมัคร) ต้องสมัครได้ครั้งเดียว
 $conn->exec('ALTER TABLE students MODIFY plan text COLLATE utf8mb4_unicode_ci NULL');

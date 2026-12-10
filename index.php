@@ -9,9 +9,10 @@ require './functions/View.php';
 $settings = getSystemSettings($conn);
 $phase = registrationPhase($settings);
 $plans = getPlans($conn);
-$regulationUrl = $_ENV['REGULATION_URL'] ?? '';
+$regulationUrl = envUrl('REGULATION_URL');
+$formUrl = envUrl('FORM_NR011_URL');
 $period = $_ENV['ACADEMIC_PERIOD'] ?? '';
-$pageTitle = 'รับสมัครนักเรียน ม.4 โควตา';
+$pageTitle = 'รับสมัครนักเรียน ม.4 รอบโควตา';
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -76,8 +77,8 @@ $pageTitle = 'รับสมัครนักเรียน ม.4 โคว�
             <div class="notice notice-info">
                 <i class="bi bi-info-circle" aria-hidden="true"></i>
                 <div>
-                    <strong>ไม่ตรงเกณฑ์ก็สมัครได้</strong>
-                    <p>สมัครได้ทุกแผน คณะกรรมการจะพิจารณาภายหลัง</p>
+                    <strong>สมัครได้เฉพาะแผนที่ผ่านเงื่อนไข</strong>
+                    <p>ระบบจะเปิดให้เลือกเฉพาะแผนที่ผลการเรียนและความประพฤติผ่านเกณฑ์ของแผนนั้น</p>
                 </div>
             </div>
         </section>
@@ -86,7 +87,10 @@ $pageTitle = 'รับสมัครนักเรียน ม.4 โคว�
             <a class="btn btn-outline-navy" href="./students.php"><i class="bi bi-people" aria-hidden="true"></i> รายชื่อผู้สมัคร</a>
             <a class="btn btn-outline-navy" href="./statistics.php"><i class="bi bi-bar-chart" aria-hidden="true"></i> สถิติการสมัคร</a>
             <?php if ($regulationUrl !== '') : ?>
-                <a class="btn btn-outline-navy" href="<?= h($regulationUrl) ?>" target="_blank" rel="noopener"><i class="bi bi-book" aria-hidden="true"></i> ระเบียบการ</a>
+                <a class="btn btn-outline-navy" href="<?= h($regulationUrl) ?>" target="_blank" rel="noopener"><i class="bi bi-book" aria-hidden="true"></i> อ่าน/ดาวน์โหลดระเบียบการ</a>
+            <?php endif; ?>
+            <?php if ($formUrl !== '') : ?>
+                <a class="btn btn-outline-navy" href="<?= h($formUrl) ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> แบบฟอร์ม นร.01.1</a>
             <?php endif; ?>
         </section>
     </main>

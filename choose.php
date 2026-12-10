@@ -44,13 +44,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $plans = getPlans($conn);
-$planCodes = array_column($plans, 'code');
+// เลือกได้เฉพาะแผนที่นักเรียนผ่านเงื่อนไข
+$eligibleCodes = array_column(array_filter($plans, fn($plan) => meetsPlan($student, $plan)), 'code');
 
 // เมื่อบันทึกไม่สำเร็จ เก็บอันดับที่เลือกไว้และไปที่ขั้นที่ 3 ต่อ
 $picked = [];
 if ($error !== null && is_array($_POST['plans'] ?? null)) {
     foreach ($_POST['plans'] as $code) {
-        if (is_string($code) && in_array($code, $planCodes, true) && !in_array($code, $picked, true)) {
+        if (is_string($code) && in_array($code, $eligibleCodes, true) && !in_array($code, $picked, true)) {
             $picked[] = $code;
         }
     }
@@ -96,11 +97,18 @@ $pageTitle = 'เลือกแผนการเรียน';
             <!-- ขั้นที่ 2: เลือกแผน -->
             <section id="stepPick" aria-labelledby="pickTitle"<?= $step === 3 ? ' hidden' : '' ?>>
                 <h1 class="page-title" id="pickTitle" tabindex="-1">เลือกแผนการเรียน</h1>
+                <?php if (!$eligibleCodes) : ?>
+                    <div class="notice notice-warn" id="noEligible">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <div><strong>ไม่มีแผนการเรียนที่ผ่านเงื่อนไข จึงสมัครไม่ได้</strong><br>
+                            หากข้อมูลผลการเรียนหรือความประพฤติไม่ถูกต้อง ติดต่อห้องวิชาการ โรงเรียนภูเขียว</div>
+                    </div>
+                <?php endif; ?>
                 <p>เลือกได้ 1 ถึง <?= MAX_CHOICES ?> แผน แตะแผนที่ต้องการตามลำดับ แผนที่แตะก่อนคืออันดับ 1</p>
                 <div class="notice notice-info">
                     <i class="bi bi-info-circle" aria-hidden="true"></i>
-                    <div><strong>สมัครได้ทุกแผน คณะกรรมการจะพิจารณาภายหลัง</strong><br>
-                        ป้าย ✓ ✗ เป็นข้อมูลเบื้องต้นเท่านั้น ไม่ได้ปิดกั้นการสมัคร</div>
+                    <div><strong>เลือกได้เฉพาะแผนที่ผ่านเงื่อนไข</strong>
+                        แผนที่ไม่ผ่านเงื่อนไขจะแสดงเป็นสีจางและสมัครไม่ได้ แตะ “ดูเกณฑ์” เพื่อดูว่าไม่ผ่านข้อใด</div>
                 </div>
 
                 <?php foreach ($groups as $groupKey => [$groupTitle, $groupIcon]) : ?>
@@ -155,7 +163,7 @@ $pageTitle = 'เลือกแผนการเรียน';
 
                 <div class="notice notice-warn">
                     <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                    <div><strong>ยืนยันได้ครั้งเดียว</strong> แก้ไขภายหลังต้องยื่นแบบ นร.01.1 ที่ห้องวิชาการ</div>
+                    <div><strong>ยืนยันได้ครั้งเดียว</strong> แก้ไขภายหลังต้องยื่นแบบ <?= formNr011() ?> ที่ห้องวิชาการ</div>
                 </div>
                 <label class="tick-card" for="reviewed">
                     <input class="tick-input" type="checkbox" id="reviewed">
@@ -170,7 +178,7 @@ $pageTitle = 'เลือกแผนการเรียน';
     </main>
 
     <?php if ($isOpen) : ?>
-        <div class="tray sticky-bar" id="tray"<?= $step === 3 ? ' hidden' : '' ?>>
+        <div class="tray sticky-bar" id="tray"<?= $step === 3 || !$eligibleCodes ? ' hidden' : '' ?>>
             <div class="tray-inner">
                 <ol class="tray-list" id="trayList" aria-label="แผนที่เลือก"></ol>
                 <button type="button" class="btn btn-primary" id="nextBtn" disabled></button>
@@ -231,7 +239,10 @@ $pageTitle = 'เลือกแผนการเรียน';
             return button;
         }
 
+        const eligible = card => !card.classList.contains('is-ineligible');
+
         function toggle(code) {
+            if (!eligible(byCode(code))) return;
             if (chosen.includes(code)) {
                 chosen = chosen.filter(item => item !== code);
             } else if (chosen.length < maxChoices) {
@@ -263,8 +274,9 @@ $pageTitle = 'เลือกแผนการเรียน';
                 const rank = chosen.indexOf(card.dataset.code) + 1;
                 const pick = card.querySelector('button.plan-pick');
                 card.classList.toggle('is-picked', rank > 0);
-                card.classList.toggle('is-disabled', !rank && full);
-                card.querySelector('.plan-locked-hint').hidden = !(!rank && full);
+                const locked = !rank && full && eligible(card);
+                card.classList.toggle('is-disabled', locked);
+                card.querySelector('.plan-locked-hint').hidden = !locked;
                 if (!pick) return;
                 pick.setAttribute('aria-pressed', rank ? 'true' : 'false');
                 pick.disabled = !rank && full;

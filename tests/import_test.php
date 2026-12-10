@@ -221,8 +221,8 @@ check('zero-fill: behavior only keeps GPA_Fail from no_fail', $onlyBehavior && (
 $engOnly = Auth($conn, '90013', fakeCid(13));
 check('zero-fill: AM zero makes GPA_Fail 1', $engOnly && (float)$engOnly['GPA_ENG'] === 0.0 && (int)$engOnly['GPA_Fail'] === 1 && (float)$engOnly['GPAX'] > 0);
 check('zero-fill: others untouched', (int)$conn->query("SELECT COUNT(*) FROM students WHERE GPAX = 0 OR behavior_pass = 0 OR GPA_ENG = 0")->fetchColumn() === 4);
-check('zero-fill: the student can apply with 3 plans', $zero && submitChoices($conn, (int)$zero['id'], ['scimath', 'cpall', 'chinese'], []) === null
-    && studentChoices(getStudent($conn, (int)$zero['id'])) === ['scimath', 'cpall', 'chinese']);
+check('zero-fill: the student meets no plan, so cannot apply', $zero && submitChoices($conn, (int)$zero['id'], ['scimath', 'cpall', 'chinese'], []) === 'เลือกได้เฉพาะแผนการเรียนที่ผ่านเงื่อนไข'
+    && studentChoices(getStudent($conn, (int)$zero['id'])) === []);
 $conn->exec("UPDATE students SET plan = '', plan2 = '', plan3 = ''");
 
 // 4. รันซ้ำก่อนมีคนสมัคร

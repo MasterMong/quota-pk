@@ -80,13 +80,12 @@ $pageTitle = 'ผลการสมัคร';
             </section>
         <?php endforeach; ?>
 
-        <p class="notice notice-info">
-            <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>สมัครได้ทุกแผน คณะกรรมการจะพิจารณาภายหลัง</span>
-        </p>
         <div class="card-x">
             <h2 class="result-sub">ต้องการเปลี่ยนแผนที่สมัคร</h2>
-            <p class="mb-0">ส่งแบบฟอร์ม <a href="https://drive.google.com/file/d/17p5Unp99m6RwB53ny6BSSKGPxJb9n6fU/view?usp=sharing" target="_blank" rel="noopener">นร.01.1</a> ที่ห้องวิชาการ โรงเรียนภูเขียว</p>
+            <p class="mb-0">ส่งแบบฟอร์ม นร.01.1 ที่ห้องวิชาการ โรงเรียนภูเขียว</p>
+            <?php if (envUrl('FORM_NR011_URL') !== '') : ?>
+                <a class="btn btn-outline-navy mt-2" href="<?= h(envUrl('FORM_NR011_URL')) ?>" target="_blank" rel="noopener"><i class="bi bi-download" aria-hidden="true"></i> ดาวน์โหลดแบบฟอร์ม นร.01.1</a>
+            <?php endif; ?>
         </div>
     </main>
 

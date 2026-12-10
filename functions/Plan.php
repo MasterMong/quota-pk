@@ -15,7 +15,7 @@ function getPlans($conn) {
     return $conn->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// เกณฑ์ของแผนเทียบกับผลการเรียนของนักเรียน ใช้แสดงผลเท่านั้น ไม่ปิดกั้นการสมัคร
+// เกณฑ์ของแผนเทียบกับผลการเรียนของนักเรียน และใช้ตัดสินว่านักเรียนสมัครแผนนั้นได้หรือไม่
 function planCriteria(array $student, array $plan): array {
     $criteria = [];
     $minimums = ['GPAX' => 'GPAX', 'GPA_MAT' => 'GPA คณิตศาสตร์', 'GPA_SCI' => 'GPA วิทยาศาสตร์'];
@@ -50,15 +50,24 @@ function submitChoices($conn, $studentId, $codes, $answers): ?string {
     if (!is_array($codes) || count($codes) < 1 || count($codes) > MAX_CHOICES) {
         return 'กรุณาเลือกแผนการเรียน 1 ถึง ' . MAX_CHOICES . ' แผน';
     }
-    $open = array_column(getPlans($conn), 'code');
+    $plans = array_column(getPlans($conn), null, 'code');
     foreach ($codes as $code) {
-        if (!is_string($code) || !in_array($code, $open, true)) {
+        if (!is_string($code) || !isset($plans[$code])) {
             return 'แผนการเรียนไม่ถูกต้องหรือไม่ได้เปิดรับ';
         }
     }
     $codes = array_values($codes);
     if (count(array_unique($codes)) !== count($codes)) {
         return 'เลือกแผนการเรียนซ้ำกันไม่ได้';
+    }
+    // ตรวจเกณฑ์กับข้อมูลล่าสุดในฐานข้อมูล ทุกอันดับ
+    $stmt = $conn->prepare('SELECT * FROM students WHERE id = ?');
+    $stmt->execute([$studentId]);
+    $student = $stmt->fetch(PDO::FETCH_ASSOC);
+    foreach ($codes as $code) {
+        if (!$student || !meetsPlan($student, $plans[$code])) {
+            return 'เลือกได้เฉพาะแผนการเรียนที่ผ่านเงื่อนไข';
+        }
     }
 
     $answers = is_array($answers) ? $answers : [];

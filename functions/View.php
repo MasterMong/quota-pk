@@ -46,6 +46,18 @@ function planNameHtml(string $name): string {
     return str_replace('CP ALL', '<span class="nowrap">CP ALL</span>', h($name));
 }
 
+// ลิงก์จาก .env ใช้เฉพาะ http(s) ค่าอื่นถือว่าว่าง
+function envUrl(string $key): string {
+    $url = trim((string)($_ENV[$key] ?? ''));
+    return preg_match('#^https?://#', $url) ? $url : '';
+}
+
+// คำว่า "นร.01.1" เป็นลิงก์แบบฟอร์มเมื่อตั้งค่า FORM_NR011_URL ไว้
+function formNr011(): string {
+    $url = envUrl('FORM_NR011_URL');
+    return $url === '' ? 'นร.01.1' : '<a href="' . h($url) . '" target="_blank" rel="noopener">นร.01.1</a>';
+}
+
 // เฟสการรับสมัคร: open, notyet หรือ closed (ตัดสินด้วย registrationOpen ตัวเดิม)
 function registrationPhase(?array $settings): string {
     if (registrationOpen($settings)) {
@@ -95,7 +107,7 @@ function statusChip(bool $ok, string $text): string {
 
 function planMatchChip(array $rules): string {
     $unmet = unmetCount($rules);
-    return $unmet === 0 ? statusChip(true, 'ตรงเกณฑ์ทุกข้อ') : statusChip(false, "ไม่ตรงเกณฑ์ $unmet ข้อ");
+    return $unmet === 0 ? statusChip(true, 'ผ่านเงื่อนไข') : statusChip(false, "ไม่ตรงเกณฑ์ $unmet ข้อ");
 }
 
 function roomChip(string $code, string $name): string {

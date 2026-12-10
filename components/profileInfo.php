@@ -30,6 +30,12 @@ $gradeFail = (int)$student['GPA_Fail'] === 1;
 <?php if ($gradeFail) : ?>
     <div class="notice notice-warn">
         <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-        <div>มีผลการเรียน 0 ร มส หรือ มผ ค้างอยู่ ระบบนับวิชานั้นเป็น 0 นักเรียนยังสมัครได้ คณะกรรมการจะพิจารณา</div>
+        <div>มีผลการเรียน 0 ร มส หรือ มผ ค้างอยู่ จึงไม่ผ่านเงื่อนไขของทุกแผนและสมัครไม่ได้ หากข้อมูลไม่ถูกต้อง ติดต่อห้องวิชาการ</div>
+    </div>
+<?php endif; ?>
+<?php if (!$behaviorOk) : ?>
+    <div class="notice notice-warn">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div>คะแนนความประพฤติไม่ผ่าน จึงไม่ผ่านเงื่อนไขของทุกแผนและสมัครไม่ได้ หากข้อมูลไม่ถูกต้อง ติดต่อห้องวิชาการ</div>
     </div>
 <?php endif; ?>

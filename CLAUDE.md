@@ -124,6 +124,10 @@ VAR_DUMPER_SERVER=127.0.0.1:9912
 # External regulation document URL
 # empty = the regulations button and menu item are hidden
 REGULATION_URL=
+
+# Download link of form นร.01.1 (change of plans after applying); empty = no link
+# Both links must start with http:// or https://
+FORM_NR011_URL=
 ```
 
 ### Database Connection (config/db.php)
