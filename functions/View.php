@@ -49,7 +49,7 @@ function planNameHtml(string $name): string {
 // ลิงก์จาก .env ใช้เฉพาะ http(s) ค่าอื่นถือว่าว่าง
 function envUrl(string $key): string {
     $url = trim((string)($_ENV[$key] ?? ''));
-    return preg_match('#^https?://#', $url) ? $url : '';
+    return preg_match('#^https?://#i', $url) ? $url : '';
 }
 
 // คำว่า "นร.01.1" เป็นลิงก์แบบฟอร์มเมื่อตั้งค่า FORM_NR011_URL ไว้

@@ -148,6 +148,13 @@ $table = $committee('');
 check('committee table cuts grades', str_contains($table, '<td>2.74</td>') && str_contains($table, '<td>2.99</td>') && str_contains($table, '<td>3.16</td>') && str_contains($table, '<td>1.99</td>'));
 $conn->exec("DELETE FROM students WHERE student_id = 'TEST'");
 
+// ลิงก์จาก .env: รับ http(s) ตัวพิมพ์ใดก็ได้ ค่าที่ไม่มี scheme ถือว่าว่าง
+require_once __DIR__ . '/../functions/View.php';
+$_ENV['FORM_NR011_URL'] = 'HTTPS://example.invalid/form.pdf';
+check('env link: upper case HTTPS:// is accepted', envUrl('FORM_NR011_URL') === 'HTTPS://example.invalid/form.pdf');
+$_ENV['FORM_NR011_URL'] = 'example.invalid/form.pdf';
+check('env link: no scheme means no link', envUrl('FORM_NR011_URL') === '');
+
 // ล็อกการเข้าสู่ระบบเจ้าหน้าที่ (ใช้ไฟล์ตัวนับของการทดสอบเอง และกำหนดเวลาเอง)
 $hash = password_hash('right-password-for-test', PASSWORD_BCRYPT, ['cost' => 4]);
 $file = tempnam(sys_get_temp_dir(), 'staff');
