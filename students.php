@@ -58,11 +58,14 @@ $pageTitle = 'รายชื่อผู้สมัคร';
                             <td data-label="ห้อง"><?= h($student['room']) ?></td>
                             <td data-label="เลขที่"><?= h($student['student_number']) ?></td>
                             <td data-label="แผนการเรียน" class="col-plan">
-                                <?php if ($student['plan_name'] !== null && $student['plan_name'] !== '') : ?>
-                                    <?= planNameHtml($student['plan_name']) ?>
-                                <?php else : ?>
-                                    <span class="muted">ยังไม่ได้เลือก</span>
-                                <?php endif; ?>
+                                <?php // ห่อไว้ชิ้นเดียว: บนมือถือช่องนี้เป็น flex ไม่งั้นชื่อแผนแตกเป็นหลายคอลัมน์ ?>
+                                <span class="cell-value">
+                                    <?php if ($student['plan_name'] !== null && $student['plan_name'] !== '') : ?>
+                                        <?= planNameHtml($student['plan_name']) ?>
+                                    <?php else : ?>
+                                        <span class="muted">ยังไม่ได้เลือก</span>
+                                    <?php endif; ?>
+                                </span>
                             </td>
                         </tr>
                     <?php endforeach; ?>
