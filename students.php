@@ -5,8 +5,10 @@ require './functions/Html.php';
 require './functions/Student.php';
 require './functions/View.php';
 
+$rooms = getRooms($conn);
+// ค่าที่ไม่อยู่ในเมนู (รวมถึง room[]=) ถือเป็นทุกห้อง
 $roomNumber = $_GET['room'] ?? '';
-$roomNumber = is_string($roomNumber) ? $roomNumber : '';
+$roomNumber = in_array($roomNumber, array_column($rooms, 'value'), true) ? $roomNumber : '';
 $selectedRoom = $roomNumber !== '' ? 'ม.3/' . $roomNumber : '';
 $roomPrefix = ($selectedRoom !== '') ? "ห้อง $selectedRoom" : "ทุกห้อง";
 
@@ -27,10 +29,10 @@ $pageTitle = 'รายชื่อผู้สมัคร';
         <form class="filter-bar" method="get">
             <label for="room">แสดงห้อง</label>
             <select class="form-select" id="room" name="room">
-                <?php for ($room = 1; $room <= 12; $room++) : ?>
-                    <option value="<?= $room ?>" <?= $roomNumber === (string)$room ? 'selected' : '' ?>>ห้อง <?= $room ?></option>
-                <?php endfor; ?>
-                <option value="" <?= $selectedRoom === '' ? 'selected' : '' ?>>ทุกห้อง</option>
+                <option value="" <?= $roomNumber === '' ? 'selected' : '' ?>>ทุกห้อง</option>
+                <?php foreach ($rooms as $room) : ?>
+                    <option value="<?= h($room['value']) ?>" <?= $roomNumber === $room['value'] ? 'selected' : '' ?>><?= h($room['label']) ?></option>
+                <?php endforeach; ?>
             </select>
             <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> แสดง</button>
         </form>
