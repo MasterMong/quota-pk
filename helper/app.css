@@ -324,6 +324,22 @@ button.plan-pick:disabled { cursor: not-allowed; }
 .save-state.is-failed { color: var(--err); }
 .save-state.text-muted { color: var(--ink-2) !important; }
 
+/* ---------- จำลองการจัดห้อง (simulate.php) ---------- */
+.sim-form fieldset { border: 0; padding: 0; margin: 0 0 1rem; min-width: 0; }
+.sim-form legend { float: none; font-size: 1.125rem; font-weight: 700; margin-bottom: .5rem; }
+.sim-methods { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.sim-methods .tick-card { margin: 0; }
+.sim-fields { display: grid; gap: .75rem 1rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 1rem; }
+.sim-seats > div { display: flex; flex-direction: column; justify-content: flex-end; }
+.sim-form legend + .field-hint { margin-bottom: .75rem; }
+.sim-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sim-chart { position: relative; height: 340px; }
+.sim-room { border-left: 8px solid var(--plan); }
+.sim-unplaced { border-left-color: var(--err); }
+.sim-list summary { min-height: var(--tap); display: flex; align-items: center; gap: .5rem; cursor: pointer; color: var(--navy); font-weight: 600; }
+.sim-list summary::before { content: '▸'; }
+.sim-list[open] summary::before { content: '▾'; }
+
 /* ---------- จอกว้างขึ้น ---------- */
 @media (min-width: 576px) {
     .link-row { display: flex; flex-wrap: wrap; }
