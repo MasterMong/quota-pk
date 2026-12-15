@@ -7,7 +7,6 @@ const SIMULATE_BASES = ['gpax', 'subject'];
 const SIMULATE_SPLITS = ['rank', 'mixed', 'spread'];
 const SIMULATE_SEATS = 40;       // ต่อห้อง เป็นตัวเลขสมมติ
 const SIMULATE_MAX_SEATS = 60;
-const SIMULATE_MIN_GROUP = 5;    // กลุ่มเล็กกว่านี้ไม่แสดงค่าเฉลี่ยหรือคะแนนต่ำสุด
 
 // ค่าตั้งจากฟอร์ม ค่าที่ผิด ขาด หรือเป็น array ใช้ค่าเริ่มต้น
 function simulateSettings(array $input, array $planCodes): array {
@@ -194,13 +193,4 @@ function simulateSplit(array $students, array $rooms, string $split, string $pla
         }
     }
     return array_combine($rooms, $result);
-}
-
-// ค่าเฉลี่ยและค่าต่ำสุดของกลุ่ม คืน null เมื่อกลุ่มเล็กเกินไป (ไม่ให้เดาเกรดรายคนได้จากกลุ่มเล็ก)
-function simulateAverage(array $values): ?float {
-    return count($values) < SIMULATE_MIN_GROUP ? null : array_sum($values) / count($values);
-}
-
-function simulateLowest(array $values): ?float {
-    return count($values) < SIMULATE_MIN_GROUP ? null : min($values);
 }

@@ -76,7 +76,6 @@ if ($total > 0) {
         $planRows[$code] = [
             'placed' => count($placed),
             'ranks' => simulateCounts(array_map(fn($s) => $placement[$s['id']], $placed)),
-            'lowest' => simulateLowest(array_map(fn($s) => simulateScore($s, (string)$code, $basis), $placed)),
         ];
         foreach (simulateSplit($placed, $rooms[$code], $split, (string)$code, $basis) as $label => $members) {
             usort($members, 'simulateListCompare');
@@ -84,7 +83,6 @@ if ($total > 0) {
                 'code' => (string)$code,
                 'label' => $label,
                 'students' => $members,
-                'average' => simulateAverage(array_map(fn($s) => (float)$s['GPAX'], $members)),
             ];
         }
     }
@@ -93,8 +91,6 @@ if ($total > 0) {
     usort($roomCards, fn($a, $b) => $number($a['label']) <=> $number($b['label']));
 }
 
-// ค่าเฉลี่ยหรือคะแนนต่ำสุดของกลุ่มเล็กแสดงเป็นขีด
-$gpa = fn(?float $value) => $value === null ? '–' : formatGpa($value);
 $chartData = [
     'labels' => array_map(fn($name) => $name === $method ? [$methods[$name][0], '(กำลังแสดง)'] : $methods[$name][0], array_keys($counts)),
     'series' => array_map(fn($rank, $color) => [
@@ -251,7 +247,7 @@ $pageTitle = 'จำลองการจัดห้อง';
                         <thead>
                             <tr>
                                 <th>แผน</th><th>ที่นั่ง</th><th>ได้ที่นั่ง</th><th>ที่นั่งเหลือ</th>
-                                <th>เลือกอันดับ 1</th><th>เลือกอันดับ 2</th><th>เลือกอันดับ 3</th><th>คะแนนต่ำสุดที่ได้</th>
+                                <th>เลือกอันดับ 1</th><th>เลือกอันดับ 2</th><th>เลือกอันดับ 3</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -264,13 +260,11 @@ $pageTitle = 'จำลองการจัดห้อง';
                                     <td data-label="เลือกอันดับ 1"><?= (int)$row['ranks'][1] ?></td>
                                     <td data-label="เลือกอันดับ 2"><?= (int)$row['ranks'][2] ?></td>
                                     <td data-label="เลือกอันดับ 3"><?= (int)$row['ranks'][3] ?></td>
-                                    <td data-label="คะแนนต่ำสุดที่ได้"><?= h($gpa($row['lowest'])) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
                 </div>
-                <p class="field-hint">– = มีไม่ถึง <?= SIMULATE_MIN_GROUP ?> คน จึงไม่แสดงคะแนน</p>
             </section>
 
             <section class="block">
@@ -278,10 +272,7 @@ $pageTitle = 'จำลองการจัดห้อง';
                 <?php foreach ($roomCards as $card) : ?>
                     <div class="card-x sim-room" style="<?= h(planStyle($card['code'])) ?>">
                         <h3><span class="chip chip-room"><?= h($card['label']) ?></span> <?= planNameHtml(planShortName($plans[$card['code']]['name'])) ?></h3>
-                        <p class="stat-nums">
-                            <span><strong><?= count($card['students']) ?></strong> คน</span>
-                            <span>GPAX เฉลี่ย <strong><?= h($gpa($card['average'])) ?></strong></span>
-                        </p>
+                        <p class="stat-nums"><span><strong><?= count($card['students']) ?></strong> คน</span></p>
                         <?php $studentList($card['students'], 'ได้อันดับที่', fn($s) => (int)$placement[$s['id']]['rank']); ?>
                     </div>
                 <?php endforeach; ?>

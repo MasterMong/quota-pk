@@ -168,7 +168,5 @@ foreach ([['method' => 'x'], ['method' => ['x']], ['basis' => 'x'], ['split' => 
 check('invalid input falls back to defaults', $bad);
 $good = simulateSettings(['method' => 'random', 'basis' => 'subject', 'split' => 'rank', 'seats' => ['p10sci' => '0'], 'seed' => '999999'], $codes);
 check('valid input kept', $good === ['method' => 'random', 'basis' => 'subject', 'split' => 'rank', 'seats' => ['p10sci' => 0], 'seed' => 999999]);
-check('groups under 5 hide average and lowest', simulateAverage([4, 4, 4, 4]) === null && simulateLowest([1, 2, 3, 4]) === null
-    && simulateAverage([1, 2, 3, 4, 5]) == 3 && simulateLowest([5, 4, 3, 2, 1]) == 1);
 
 exit($failed ? 1 : 0);

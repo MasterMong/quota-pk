@@ -49,7 +49,7 @@ php -S 127.0.0.1:8000
 4. **Confirmation** (`info.php`) - Shows all chosen plans in rank order
 5. **Public Views** (`students.php`, `statistics.php`) - List applicants (1st choice only) and show statistics
 6. **Committee** (`committee.php`) - Password page: choices with grades (no national ID), CSV export, record `assigned_plan`. Returns 404 unless `STAFF_PASSWORD_HASH` is set in `.env`. 10 wrong passwords lock sign-in for everyone for 15 minutes (see README)
-7. **Placement simulator** (`simulate.php`) - Hidden, read-only trial of placement methods, linked from nowhere. Returns 404 unless `?key=` matches `SIMULATE_KEY` in `.env` (24+ characters). Shows names and group figures (room averages, lowest score per plan; groups under 5 show `–`), no grade column. Pure logic in `functions/Simulate.php`, tested by `php tests/simulate_test.php`
+7. **Placement simulator** (`simulate.php`) - Hidden, read-only trial of placement methods, linked from nowhere. Returns 404 unless `?key=` matches `SIMULATE_KEY` in `.env` (24+ characters). Shows names and placements without grades; give the link to staff only, because changing seats still shows who ranks above whom. Pure logic in `functions/Simulate.php`, tested by `php tests/simulate_test.php`
 
 ### Database Schema
 
