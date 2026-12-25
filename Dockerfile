@@ -9,6 +9,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --opt
 FROM php:8.3-apache
 RUN docker-php-ext-install pdo_mysql \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/quota.ini $PHP_INI_DIR/conf.d/zz-quota.ini
 COPY docker/apache.conf /etc/apache2/conf-enabled/zz-quota.conf
 COPY --from=app /app /var/www/html
 # The base image leaves this folder writable by everyone.
