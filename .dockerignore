@@ -1,0 +1,11 @@
+.git
+.gitignore
+**/.env*
+**/*.md
+**/*.sql
+install.php
+migrations
+tests
+vendor
+Dockerfile
+.dockerignore
